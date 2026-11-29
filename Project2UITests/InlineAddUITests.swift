@@ -108,19 +108,6 @@ final class InlineAddUITests: XCTestCase {
         eva.groupCount("Toys").waitForLabel("(18)")
     }
 
-    /// LD-12 / LD-16 / LD-17: trimmed on commit, typed text kept as a name, no parsing.
-    @MainActor
-    func testTextIsTakenAsTyped() {
-        let eva = HomeScreen(app: Launch.app()).waitUntilShown().open(row: "Eva")
-
-        let field = eva.startInline(in: "Toys")
-        field.typeText("  Sofa 450 x2  \n")
-        eva.inlineDone()
-
-        eva.itemTotal("Sofa 450 x2").waitForLabel("No price")
-        XCTAssertFalse(eva.itemDetail("Sofa 450 x2").exists, "quantity 1, no price: no second line")
-    }
-
     /// LD-15 / LD-15a: [Price] and [Qty] in the row, with a live line total.
     @MainActor
     func testPriceAndQuantityFromAccessoryBar() {

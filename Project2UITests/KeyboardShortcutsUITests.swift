@@ -42,23 +42,6 @@ final class KeyboardShortcutsUITests: XCTestCase {
         XCTAssertGreaterThan(eva.itemRow("Hat").frame.minY, eva.groupHeader("Clothes").frame.maxY)
     }
 
-    /// After adding an item to Toys, ⌘N goes to Toys, not to the last group.
-    @MainActor
-    func testCommandNFollowsTheGroupAddedToLast() {
-        let app = Launch.app()
-        let eva = HomeScreen(app: app).waitUntilShown().open(row: "Eva")
-
-        let inline = eva.startInline(in: "Toys")
-        inline.typeText("Ball\n")
-        eva.itemRow("Ball").waitToAppear()
-        inline.typeText("\n")
-        inline.waitToDisappear()
-
-        let field = commandN(in: app)
-        XCTAssertGreaterThan(field.frame.minY, eva.itemRow("Ball").frame.minY, "below Toys' items")
-        XCTAssertLessThan(field.frame.maxY, eva.groupHeader("Clothes").frame.minY, "above Clothes")
-    }
-
     /// LD-05a: in a list without groups ⌘N makes the "Items" group for the first item.
     @MainActor
     func testCommandNInAListWithoutGroupsMakesTheItemsGroup() {

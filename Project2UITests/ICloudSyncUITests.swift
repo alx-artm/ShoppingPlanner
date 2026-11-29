@@ -3,8 +3,9 @@
 //  Project2UITests
 //
 //  M6 without CloudKit: the account status is fixed by `-UITestsICloudStatus`,
-//  the store stays in memory. Settings' iCloud row in every state (spec 07
-//  SC-10, spec 01 DM-27) and the empty Home on a first launch (DM-28).
+//  the store stays in memory. Settings' iCloud row On / Off with the Settings button
+//  (spec 07 SC-10) and the empty Home on a first launch (DM-28). Every status → text /
+//  button and "no account → no wait" are unit-tested in ICloudSyncTests (M7.6).
 //  Real two-device sync (DM-26, DM-29...DM-31) is a manual test.
 //
 
@@ -42,24 +43,6 @@ final class ICloudSyncUITests: XCTestCase {
         XCTAssertTrue(settings.icloudOpenSettings.isHittable)
     }
 
-    /// SC-10: iCloud restricted (Screen Time, MDM) → "Off" with its own reason.
-    @MainActor
-    func testRestrictedShowsOffWithReason() {
-        let settings = settings(iCloudStatus: "restricted")
-        settings.icloudStatus.waitForLabel(containing: "Off")
-        settings.icloudFooter.waitForLabel(containing: "restricted")
-        settings.icloudOpenSettings.waitToAppear()
-    }
-
-    /// A build without iCloud (UI tests by default, CI's unsigned build): "Off", no button.
-    @MainActor
-    func testBuildWithoutICloudShowsOffWithoutButton() {
-        let settings = settings(iCloudStatus: nil)
-        settings.icloudStatus.waitForLabel(containing: "Off")
-        settings.icloudFooter.waitForLabel("Data stays on this device.")
-        XCTAssertFalse(settings.icloudOpenSettings.exists)
-    }
-
     /// SC-10 in Russian.
     @MainActor
     func testRussianTexts() {
@@ -78,15 +61,6 @@ final class ICloudSyncUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Looking for your lists in iCloud…"].exists)
         XCTAssertFalse(home.emptyState.exists, "no onboarding while iCloud may still bring lists")
         XCTAssertFalse(home.emptyStateTemplateButton.exists)
-    }
-
-    /// DM-27 / DM-28: without an iCloud account there is nothing to wait for: the onboarding at once.
-    @MainActor
-    func testEmptyLaunchWithoutAccountShowsOnboarding() {
-        let app = Launch.app(emptyStore: true, iCloudStatus: "noAccount", iCloudFirstImportSeconds: 60)
-        let home = HomeScreen(app: app).waitUntilShown()
-        home.emptyState.waitToAppear()
-        XCTAssertFalse(home.icloudLookingState.exists)
     }
 
     /// DM-28: the wait ends (here after 3 s, in the app after 10 s or the first import); then the onboarding.

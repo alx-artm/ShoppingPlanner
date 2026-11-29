@@ -3,8 +3,8 @@
 //  Project2UITests
 //
 //  Spec 05 item details on the seed data: the sheet edits a draft (✓ saves,
-//  ✕ discards), total and "—", quantity limits, moving to another group,
-//  delete with confirmation. Eva (USD): Toys = Teddy Bear 30, Puss in Boots 25,
+//  ✕ discards), the price prefix, moving to another group. The draft's rules (blank
+//  name, "—" without a price, quantity 1...999) are unit-tested in ItemDraftTests (M7.6). Eva (USD): Toys = Teddy Bear 30, Puss in Boots 25,
 //  Scooter 40; Clothes = T-Shirt 20 × 2, Sneakers 45, Jacket (no price).
 //
 
@@ -63,40 +63,6 @@ final class ItemDetailsUITests: XCTestCase {
         XCTAssertLessThan(field.maxX - symbol.minX, row.width / 3,
                           "symbol at \(symbol.minX), digits end at \(field.maxX) of \(row.width) pt")
         editor.cancel()
-    }
-
-    /// ID-04 / LD-08: an item without a price shows "—", not 0.
-    @MainActor
-    func testItemWithoutPriceShowsDash() {
-        let eva = HomeScreen(app: Launch.app()).waitUntilShown().open(row: "Eva")
-
-        let editor = eva.openItem("Jacket")
-        editor.total.waitForLabel(containing: "No price")
-        XCTAssertEqual(editor.priceField.value as? String ?? "", editor.priceField.placeholderValue ?? "",
-                       "an empty price field, not 0")
-    }
-
-    /// ID-05: the quantity field clamps to 1...999.
-    @MainActor
-    func testQuantityFieldIsClamped() {
-        let eva = HomeScreen(app: Launch.app()).waitUntilShown().open(row: "Eva")
-
-        let editor = eva.openItem("Scooter")
-        editor.replaceText(of: editor.quantityField, with: "5000")
-        editor.total.waitForLabel(containing: "$39,960.00") // 40 × 999
-        editor.replaceText(of: editor.quantityField, with: "0")
-        editor.total.waitForLabel(containing: "$40.00")     // 0 → 1
-    }
-
-    /// ID-02: ✓ is disabled for a blank name.
-    @MainActor
-    func testBlankNameCannotBeSaved() {
-        let eva = HomeScreen(app: Launch.app()).waitUntilShown().open(row: "Eva")
-
-        let editor = eva.openItem("Scooter")
-        editor.replaceText(of: editor.nameField, with: "   ")
-        XCTAssertEqual((editor.nameField.value as? String)?.trimmingCharacters(in: .whitespaces), "")
-        editor.doneButton.waitForEnabled(false)
     }
 
     /// ID-08: the group picker moves the item on ✓.
