@@ -15,7 +15,7 @@ struct TipJarView: View {
     var body: some View {
         List {
             Section {
-                Text("Shopping Planner is made by one developer. If it helps you, you can leave a tip. Tips don't unlock anything — every feature stays free.")
+                Text("Sumwise is made by one developer. If it helps you, you can leave a tip. Tips don't unlock anything — every feature stays free.")
             }
 
             if tipJar.showsThankYou {

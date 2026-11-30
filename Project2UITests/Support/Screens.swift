@@ -440,6 +440,10 @@ struct SettingsScreen {
     /// Shown only when the account is the reason sync is off.
     var icloudOpenSettings: XCUIElement { app.buttons["settings.icloudOpenSettings"] }
     var version: XCUIElement { app.descendants(matching: .any)["settings.version"].firstMatch }
+    /// About links (spec 13 AS-12). Rate exists only once `AppLinks.appStoreID` is set.
+    var privacyLink: XCUIElement { app.descendants(matching: .any)["settings.about.privacy"].firstMatch }
+    var supportLink: XCUIElement { app.descendants(matching: .any)["settings.about.support"].firstMatch }
+    var rateLink: XCUIElement { app.descendants(matching: .any)["settings.about.rate"].firstMatch }
     var doneButton: XCUIElement { app.buttons["settings.doneButton"] }
     /// "Support the Developer" row; exists only with the Tip Jar on (spec 12, TJ-01).
     var tipJarRow: XCUIElement { app.buttons["settings.tipJar"] }

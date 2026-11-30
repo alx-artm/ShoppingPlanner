@@ -78,4 +78,19 @@ final class SettingsUITests: XCTestCase {
         picker.searchField.typeText("qwerty")
         picker.row("EUR").waitToDisappear()
     }
+
+    /// Spec 13 AS-12: About has Privacy Policy and Support links next to the version.
+    /// Not tapped: they leave the app for Safari (the URLs are unit-tested in AppLinksTests).
+    /// Full set only (nightly): a static section, not a main path, nothing a PR is likely to break.
+    @MainActor
+    func testAboutShowsPrivacyAndSupportLinks() {
+        let app = Launch.app()
+        let settings = HomeScreen(app: app).waitUntilShown().openSettings()
+
+        settings.supportLink.scrollIntoViewLazily(within: app.collectionViews.firstMatch)
+        settings.privacyLink.waitToBeHittable()
+        settings.version.waitToAppear()
+        // AppLinks.appStoreID is nil until the App Store Connect record exists: no Rate row.
+        XCTAssertFalse(settings.rateLink.exists, "Rate on App Store needs the app ID")
+    }
 }

@@ -1,6 +1,6 @@
 # Project2 — shopping list app (SwiftUI + SwiftData)
 
-Purchase planner with budget control: lists → groups → items (price × quantity, totals, completion). Goal: publish to the App Store and use as a portfolio project. Working title "Shopping Planner" (final name decided before release).
+Purchase planner with budget control: lists → groups → items (price × quantity, totals, completion). Goal: publish to the App Store and use as a portfolio project. App name: "Sumwise" (shown under the icon; owner decision 2026-11-30). The Xcode project, targets and bundle id keep their old names.
 
 - Project: `Project2.xcodeproj`, scheme `Project2`, iOS 26+, iPhone + iPad, Swift 6 strict concurrency.
 - Code: `Project2/Models` (SwiftData `@Model`s), `Project2/Views` (SwiftUI). Tests: `Project2Tests` (Swift Testing), `Project2UITests` (XCUITest).

@@ -59,6 +59,25 @@ struct SettingsView: View {
                 }
 
                 Section("About") {
+                    // Spec 13 R-08 / AS-12: the pages open in Safari; addresses live in AppLinks.
+                    Link(destination: AppLinks.privacyPolicy) {
+                        Label("Privacy Policy", systemImage: "hand.raised")
+                    }
+                    .accessibilityIdentifier("settings.about.privacy")
+
+                    Link(destination: AppLinks.support) {
+                        Label("Support", systemImage: "questionmark.circle")
+                    }
+                    .accessibilityIdentifier("settings.about.support")
+
+                    // Hidden until the App Store app ID is known (AppLinks.appStoreID).
+                    if let writeReview = AppLinks.writeReview {
+                        Link(destination: writeReview) {
+                            Label("Rate on App Store", systemImage: "star")
+                        }
+                        .accessibilityIdentifier("settings.about.rate")
+                    }
+
                     LabeledContent("Version") {
                         Text(verbatim: AppVersion.text(from: Bundle.main.infoDictionary ?? [:]))
                     }
