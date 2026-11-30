@@ -78,7 +78,11 @@ struct AppEnvironment {
         if LaunchConfiguration.isUITesting {
             let container = try Persistence.makeInMemoryContainer()
             if !LaunchConfiguration.wantsEmptyStore {
-                try SeedData.populate(container.mainContext)
+                let lists = try SeedData.populate(container.mainContext)
+                let extraGroups = LaunchConfiguration.alexExtraGroupNames
+                if !extraGroups.isEmpty {
+                    try SeedData.appendGroups(extraGroups, to: lists.alex, context: container.mainContext)
+                }
                 if let count = LaunchConfiguration.linkRowCount {
                     try SeedData.populateLinkRows(container.mainContext, count: count)
                 }

@@ -106,6 +106,26 @@ enum SeedData {
     }
 }
 
+// MARK: - Extra groups (UI tests, M7.6)
+
+extension SeedData {
+    /// `-UITests -UITestsAlexExtraGroups Groceries,Home`: empty groups after the list's own, in
+    /// this order, as ⋯ → Add Group would make them (last, created after every seed item).
+    /// For layout tests that need more groups than the seed has, without adding them by hand.
+    @MainActor
+    static func appendGroups(_ names: [String], to list: ListModel, context: ModelContext) throws {
+        let firstIndex = PlannerOrdering.indexAfter((list.groups ?? []).map(\.sortIndex))
+        let firstDate = baseDate.addingTimeInterval(86_400)
+        for (offset, name) in names.enumerated() {
+            let group = GroupModel(name: name, sortIndex: firstIndex + Double(offset),
+                                   createdAt: firstDate.addingTimeInterval(60 * Double(offset)))
+            context.insert(group)
+            group.list = list
+        }
+        try context.save()
+    }
+}
+
 // MARK: - Link rows (UI tests, spec 06 LP-15...LP-19)
 
 extension SeedData {

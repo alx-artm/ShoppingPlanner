@@ -1,66 +1,108 @@
 name: CI
 
+# Test diet (M7.6, DECISIONS Р-34, LESSONS lesson 26): two test sets, one workflow.
+#
+# - Smoke (on every pull request and on push to main): all unit tests + ~35 UI tests on
+#   the main user paths, the iPad-only behaviour and the bugs we actually hit. Goal: a PR
+#   is checked in 15–20 min instead of ~60.
+# - Full (nightly at 02:00 UTC, and by hand: Actions → CI → Run workflow, e.g. before a
+#   release): all unit tests + every UI test class (iPhone in two shards + iPad).
+#   Look at the nightly run in the morning: a UI bug outside the smoke set shows up there,
+#   not in the PR (the price of the diet).
+#   Push to main runs smoke, not full: the PR has just run on the same code, and a full
+#   run holds 4 of the free plan's 5 macOS runners for an hour, so the next PR would wait.
+#
+# Both sets run in the same 4 jobs, so PRs keep producing exactly the check names the
+# `main` ruleset requires: "Unit Tests", "UI Tests (1/2)", "UI Tests (2/2)", "UI Tests (iPad)".
+# Don't rename a matrix `name` without updating the ruleset (Settings → Rules) first.
+#
+# Where the lists live: each matrix entry below has `smoke` and `full`, both plain
+# `-only-testing:` flags for xcodebuild. Why not an Xcode test plan: the shards still need
+# their own lists, so a plan would add a second place (JSON with target IDs, scheme
+# changes) without removing this one. One file, readable in a PR diff.
+#
+# How to add a UI test:
+# - A new test in an existing class runs in the full set automatically (full = whole classes).
+# - Put it in a `smoke` list only if it is a main path of a feature or guards a real bug.
+#   Logic (calculations, parsing, formatting, validation) belongs in unit tests, not here:
+#   1–3 UI tests per feature (.claude/agents/qa-automation.md).
+# - A new UI test class must be added to one iPhone `full` list (by time: keep the two
+#   shards even, see the times in the last full run) and to the iPad `full` list if it
+#   touches iPad behaviour. The first step of "Unit Tests" (.github/scripts/check-ui-test-lists.rb)
+#   fails the PR if a class is in no `full` list or a smoke entry names a test that
+#   doesn't exist (xcodebuild would silently run nothing for it).
+#
+# Why the iPad job: iPad has its own system behaviour (number pad in a popover,
+# hardware-keyboard mode, form sheets, split view, keyboard shortcuts) that the iPhone never
+# shows. It runs only the classes that touch it. KeyboardShortcutsUITests skips itself on
+# iPhone, so it is only in the iPad lists. TipJarStoreKitUITests is deliberately in no list:
+# with Xcode 27.2 the pinned iOS 26.5 runtime ignores local StoreKit configurations (checked
+# locally), so it would only skip. Run it locally on an iOS 27 simulator.
+
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
+  schedule:
+    - cron: "0 2 * * *" # nightly, 02:00 UTC; runs on main only
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Which tests to run
+        type: choice
+        options: [full, smoke]
+        default: full
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # The event is in the group, so a push to main never cancels the nightly full run.
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
-  # One job definition, run four times in parallel by the matrix: "Unit Tests",
-  # the iPhone UI tests split into two shards, and a small iPad UI job. Each instance gets its own runner and
-  # simulator, so the fast unit tests report in a few minutes while the slow UI
-  # tests are still running, and a failure in one doesn't hide the result of the
-  # others (fail-fast: false). The matrix keeps the shared steps (Xcode,
-  # simulator, build) in one place; only the tests to run and the artifact differ.
-  #
-  # Why two UI shards: the UI tests alone take ~32 min on a fast local Mac and
-  # a hosted runner is slower, so one UI job would hit timeout-minutes. The
-  # shards are split by test class and balanced by measured time (~16 min each
-  # locally). A new UI test class must be added to one of the two lists below,
-  # otherwise it doesn't run in CI.
-  #
-  # Why a small iPad job: iPad has its own system behaviour (number pad in a
-  # popover, hardware-keyboard mode, form sheets, keyboard shortcuts) that the
-  # iPhone never shows. It runs only the classes that touch it, not the whole
-  # suite, which would double CI time. iPad-only classes (KeyboardShortcutsUITests)
-  # skip themselves on iPhone, so they are listed only here.
-  # ArchiveUITests runs on iPad too: archiving the list open in the detail column
-  # must close it first ("Select a List", spec 10 AR-12).
-  # HomeUITests runs on iPad too: Home lives in the sidebar there (tile width,
-  # split-view selection, search revealed by pulling down).
-  # ICloudSyncUITests runs on iPad too: the DM-28 "Looking for your lists in iCloud…"
-  # state replaces the empty Home in the sidebar there. It never touches CloudKit
-  # (the account status comes from -UITestsICloudStatus), so the unsigned CI build is fine.
-  # ShareComposerUITests runs on iPad too: the Share Extension shows as a form sheet there
-  # (spec 06 SE-16). ~2.5 min per device locally, so no extra shard.
-  # TipJarStoreKitUITests is deliberately in no shard: with Xcode 27.2 the pinned
-  # iOS 26.5 runtime ignored local StoreKit configurations (checked locally), so
-  # it would only skip. Run it locally on an iOS 27 simulator.
-  # TipJarUITests (scripted store) and the unit tests cover the Tip Jar in CI.
+  # One job definition, run four times in parallel by the matrix: "Unit Tests", the iPhone UI
+  # tests in two shards and the iPad UI tests. Each instance gets its own runner and simulator,
+  # so the unit tests report while the UI tests still run, and a failure in one doesn't hide
+  # the others (fail-fast: false). Only the test lists and the artifact name differ.
   test:
     name: ${{ matrix.name }}
     runs-on: macos-26
-    # A guard against a hung simulator, not a target: UI jobs take 50–60 min on a hosted
-    # runner (run 44723434812: UI 1/2 was cancelled at 45 min while still passing;
-    # runs 45175552695 and 45353610640: UI 2/2 and iPad were cancelled at 60 min while
-    # still passing). xcbeautify prints UI test results only when the whole run ends,
-    # so a slow job and a hung job look the same in the log until then.
-    timeout-minutes: 90
+    # A guard against a hung simulator, not a target. Full UI shards take ~45–55 min on a
+    # hosted runner (run 45796083873, before M7.6: 47–61 min); smoke jobs ~10–15 min.
+    timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 90 || 45 }}
+    env:
+      # "full" for the nightly run, the chosen suite for a manual run, otherwise "smoke".
+      SUITE: ${{ github.event_name == 'schedule' && 'full' || (github.event_name == 'workflow_dispatch' && inputs.suite) || 'smoke' }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: Unit Tests
             device: iPhone 17 Pro
-            only-testing: -only-testing:Project2Tests
+            smoke: -only-testing:Project2Tests
+            full: -only-testing:Project2Tests
             artifact: UnitTestResults
+
+          # Smoke shards are balanced by the per-test times of run 45796083873 (~10 min each).
           - name: UI Tests (1/2)
             device: iPhone 17 Pro
-            only-testing: >-
+            smoke: >-
+              -only-testing:Project2UITests/HomeUITests/testSeedSectionsAndStatus
+              -only-testing:Project2UITests/HomeUITests/testSearchFiltersBothSections
+              -only-testing:Project2UITests/HomeUITests/testContextMenuOfSecondTileActsOnThatTile
+              -only-testing:Project2UITests/HomeUITests/testDuplicateAfterOpeningOriginalShowsToast
+              -only-testing:Project2UITests/ListDetailUITests/testSummaryBar
+              -only-testing:Project2UITests/ListDetailUITests/testSwipeDeleteThenUndo
+              -only-testing:Project2UITests/ListDetailUITests/testSwipeMarksMustHaveAndShowsSummaryLine
+              -only-testing:Project2UITests/ListDetailUITests/testUncheckedCheckboxRingHasEnoughContrast
+              -only-testing:Project2UITests/ListDetailLayoutUITests/testItemAmountUnderNameAtAccessibilitySize
+              -only-testing:Project2UITests/ArchiveUITests/testArchiveWithSwipeThenRestoreFromArchive
+              -only-testing:Project2UITests/SettingsUITests/testPickEuroThenNewListUsesEuroAndSeedListsKeepTheirCurrency
+              -only-testing:Project2UITests/ICloudSyncUITests/testNoAccountShowsOffWithReasonAndSettingsButton
+              -only-testing:Project2UITests/ItemDetailsUITests/testDoneSavesPriceAndQuantity
+              -only-testing:Project2UITests/ItemDetailsUITests/testPricePrefixStaysNextToTheAmount
+              -only-testing:Project2UITests/LinkTileUITests/testTileShowsPictureAndOpensPageInApp
+              -only-testing:Project2UITests/ShareComposerUITests/testSaveAddsTheItemToTheDefaultListAndGroup
+            full: >-
               -only-testing:Project2UITests/ListDetailUITests
               -only-testing:Project2UITests/HomeUITests
               -only-testing:Project2UITests/SettingsUITests
@@ -68,21 +110,48 @@ jobs:
               -only-testing:Project2UITests/TipJarUITests
               -only-testing:Project2UITests/ArchiveUITests
               -only-testing:Project2UITests/ListDetailLayoutUITests
+              -only-testing:Project2UITests/LinkTileUITests
             artifact: UITestResults-1
+
           - name: UI Tests (2/2)
             device: iPhone 17 Pro
-            only-testing: >-
+            smoke: >-
+              -only-testing:Project2UITests/PlannerUITests/testCreateListGroupAndItem
+              -only-testing:Project2UITests/PlannerUITests/testCompletingAnItemUpdatesTotals
+              -only-testing:Project2UITests/PlannerUITests/testDecimalPriceWithCommaInRussian
+              -only-testing:Project2UITests/PlannerUITests/testDeleteItemFromDetails
+              -only-testing:Project2UITests/PlannerUITests/testSwipeDeleteWithHiddenCompletedDeletesTheSwipedItem
+              -only-testing:Project2UITests/PlannerUITests/testDeleteOpenListReturnsHome
+              -only-testing:Project2UITests/InlineAddUITests/testFastTypingSavesEachLineOnce
+              -only-testing:Project2UITests/InlineAddUITests/testPriceFieldAppearingLateStillGetsTheKeyboard
+              -only-testing:Project2UITests/InlineAddUITests/testNameFieldTakesBackKeyboardLostInsideUpdate
+              -only-testing:Project2UITests/ListInfoUITests/testChangeListCurrencyRelabels
+              -only-testing:Project2UITests/LinkPreviewUITests/testSavedLinkShowsCard
+            full: >-
               -only-testing:Project2UITests/PlannerUITests
               -only-testing:Project2UITests/InlineAddUITests
               -only-testing:Project2UITests/ItemDetailsUITests
               -only-testing:Project2UITests/ListInfoUITests
               -only-testing:Project2UITests/LinkPreviewUITests
-              -only-testing:Project2UITests/LinkTileUITests
               -only-testing:Project2UITests/ShareComposerUITests
             artifact: UITestResults-2
+
           - name: UI Tests (iPad)
             device: iPad Air 11-inch (M4)
-            only-testing: >-
+            smoke: >-
+              -only-testing:Project2UITests/KeyboardShortcutsUITests/testCommandNAddsItemToTheLastAddedGroup
+              -only-testing:Project2UITests/KeyboardShortcutsUITests/testShiftCommandNAddsGroup
+              -only-testing:Project2UITests/KeyboardShortcutsUITests/testShiftCommandMTogglesMustHaveInItemDetails
+              -only-testing:Project2UITests/ArchiveUITests/testArchiveOpenListFromItsMenu
+              -only-testing:Project2UITests/HomeUITests/testDuplicateOpensCopyAndUndoGoesBack
+              -only-testing:Project2UITests/HomeUITests/testSearchFiltersBothSections
+              -only-testing:Project2UITests/ICloudSyncUITests/testEmptyFirstLaunchLooksForListsInICloud
+              -only-testing:Project2UITests/InlineAddUITests/testPriceThenDoneSavesItem
+              -only-testing:Project2UITests/ItemDetailsUITests/testDoneSavesPriceAndQuantity
+              -only-testing:Project2UITests/ShareComposerUITests/testSaveAddsTheItemToTheDefaultListAndGroup
+              -only-testing:Project2UITests/ListDetailLayoutUITests/testCollapsedHeadersHaveCompactRhythm
+              -only-testing:Project2UITests/ListDetailLayoutUITests/testItemAmountUnderNameAtAccessibilitySize
+            full: >-
               -only-testing:Project2UITests/InlineAddUITests
               -only-testing:Project2UITests/ItemDetailsUITests
               -only-testing:Project2UITests/KeyboardShortcutsUITests
@@ -94,6 +163,12 @@ jobs:
             artifact: UITestResults-iPad
     steps:
       - uses: actions/checkout@v7
+
+      # Once per run, in a required check: every UI test class is in a `full` list and every
+      # smoke entry names a real test (see the comment at the top).
+      - name: Check UI test lists
+        if: matrix.name == 'Unit Tests'
+        run: ruby .github/scripts/check-ui-test-lists.rb
 
       # Xcode stays "latest": a new Xcode can still run the pinned iOS 26.5
       # simulator below, and the build catches new compiler warnings early.
@@ -159,24 +234,30 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             | xcbeautify --renderer github-actions
 
-      - name: Test (${{ matrix.name }})
+      - name: Test (${{ matrix.name }}, ${{ env.SUITE }})
         # Below the job limit, so a run that is too slow fails this step and the
         # xcresult is still uploaded (a job-level timeout cancels the upload too).
-        timeout-minutes: 80
+        timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 80 || 35 }}
         # Slow hosted runners (PR #23, run 45415931941): each attempt failed a different UI test,
         # always on time (a 220 s test over the old 180 s allowance, "Timed out while evaluating
         # UI query", "Failed to terminate" the app), never on an assertion. So a failed test runs
         # once more (-retry-tests-on-failure, -test-iterations 2): two failures in a row still
         # fail CI, and every retry stays visible in the xcresult. The allowance (300 s) guards
-        # against a hung test, it isn't a target. The real fix is fewer, faster UI tests (M7.6).
+        # against a hung test, it isn't a target.
+        env:
+          SMOKE_TESTS: ${{ matrix.smoke }}
+          FULL_TESTS: ${{ matrix.full }}
         run: |
           set -o pipefail
+          if [ "$SUITE" = "full" ]; then TESTS="$FULL_TESTS"; else TESTS="$SMOKE_TESTS"; fi
+          echo "Suite: $SUITE"
+          # $TESTS unquoted on purpose: one -only-testing flag per word.
           xcodebuild test-without-building \
             -project Project2.xcodeproj \
             -scheme Project2 \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath DerivedData \
-            ${{ matrix.only-testing }} \
+            $TESTS \
             -resultBundlePath TestResults.xcresult \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 300 \

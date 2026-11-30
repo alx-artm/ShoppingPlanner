@@ -208,25 +208,6 @@ final class HomeUITests: XCTestCase {
         home.searchField.waitToAppear()
     }
 
-    /// HM-32: "Reorder Lists" is shown but disabled unless one section has two lists.
-    /// 0 lists → disabled, 2 in All Lists → enabled, 1 pinned + 1 other → disabled.
-    @MainActor
-    func testReorderListsDisabledWithoutTwoListsInASection() {
-        let app = Launch.app(emptyStore: true)
-        let home = HomeScreen(app: app).waitUntilShown()
-        home.emptyState.waitToAppear()
-        XCTAssertFalse(home.isReorderListsEnabled(), "no lists")
-
-        home.createList(named: "Garden")
-        home.createList(named: "Kitchen")
-        home.row("Garden").waitToAppear()
-        XCTAssertTrue(home.isReorderListsEnabled(), "two lists in All Lists")
-
-        home.pinWithSwipe(row: "Kitchen")
-        home.card("Kitchen").waitToAppear()
-        XCTAssertFalse(home.isReorderListsEnabled(), "one list in each section")
-    }
-
     // MARK: - Duplicate (HM-39...HM-42)
 
     @MainActor private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }

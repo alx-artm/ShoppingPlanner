@@ -3,11 +3,13 @@
 //  Project2UITests
 //
 //  Spec 12 end to end with `-UITests -UITestsTipJar`: the Settings section (TJ-04),
-//  the three tips (TJ-05, TJ-27) and every purchase result. Purchases go through
+//  the three tips (TJ-05, TJ-27) and the main purchase results. Purchases go through
 //  `ScriptedTipJarStore` (`-UITestsTipJarScenario`), so there's no system purchase
 //  sheet to drive and the tests are stable on CI. The real StoreKit flow is covered
 //  by `TipJarStoreKitTests` (unit, SKTestSession) and `TipJarStoreKitUITests`.
 //  TJ-01 / TJ-28 (no row without the flag) is checked in `SettingsUITests`.
+//  Cancelled, pending, unverified and "no products" are states of `TipJar`, checked in
+//  TipJarTests (TJ-08, TJ-11...TJ-13); here only one alert path (failed) is driven (M7.6).
 //
 
 import XCTest
@@ -74,30 +76,6 @@ final class TipJarUITests: XCTestCase {
         again.thankYou.waitToAppear()
     }
 
-    /// TJ-13: cancelling shows nothing, the buttons work again.
-    @MainActor
-    func testCancelShowsNothing() {
-        let tipJar = openTipJar(scenario: "cancel")
-        let coffee = tipJar.product("coffee")
-        coffee.waitAndTap()
-        coffee.waitToBeHittable()
-        XCTAssertTrue(coffee.isEnabled)
-        XCTAssertFalse(tipJar.thankYou.exists)
-        XCTAssertFalse(tipJar.pending.exists)
-        XCTAssertEqual(tipJar.app.alerts.count, 0)
-    }
-
-    /// TJ-12: Ask to Buy → "Waiting for approval", no thank-you.
-    @MainActor
-    func testPendingShowsWaitingForApproval() {
-        let tipJar = openTipJar(scenario: "pending")
-        tipJar.product("bigthanks").waitAndTap()
-        tipJar.pending.waitToAppear()
-        XCTAssertTrue(tipJar.pending.label.contains("Waiting for approval"), "pending: \(tipJar.pending.label)")
-        XCTAssertFalse(tipJar.thankYou.exists)
-        XCTAssertEqual(tipJar.app.alerts.count, 0)
-    }
-
     /// TJ-15: a store error → "Purchase failed" alert → OK → buttons active again.
     @MainActor
     func testFailedPurchaseShowsAlert() {
@@ -111,15 +89,6 @@ final class TipJarUITests: XCTestCase {
         XCTAssertFalse(tipJar.thankYou.exists)
     }
 
-    /// TJ-11: unverified → the "couldn't be verified" alert, no thank-you.
-    @MainActor
-    func testUnverifiedPurchaseShowsAlert() {
-        let tipJar = openTipJar(scenario: "unverified")
-        tipJar.product("coffee").waitAndTap()
-        tipJar.app.alerts["Purchase couldn't be verified"].waitToAppear()
-        XCTAssertFalse(tipJar.thankYou.exists)
-    }
-
     /// TJ-07: a load error shows "Try Again"; the retry loads the tips.
     @MainActor
     func testLoadErrorThenRetry() {
@@ -129,14 +98,6 @@ final class TipJarUITests: XCTestCase {
         tipJar.retryButton.tap()
         tipJar.product("coffee").waitToAppear()
         XCTAssertFalse(tipJar.retryButton.exists)
-    }
-
-    /// TJ-08: no products → "Tips are unavailable right now." with Try Again.
-    @MainActor
-    func testNoProductsShowsUnavailable() {
-        let tipJar = openTipJar(scenario: "empty")
-        tipJar.error.waitForLabel(containing: "Tips are unavailable right now.")
-        tipJar.retryButton.waitToAppear()
     }
 
     /// TJ-06: while loading, a spinner and no buy buttons.

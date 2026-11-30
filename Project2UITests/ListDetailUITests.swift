@@ -137,13 +137,6 @@ final class ListDetailUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(contrast, 3, "ring contrast \(contrast)")
     }
 
-    /// LD-08: no price shows "—", not $0.00.
-    @MainActor
-    func testItemWithoutPriceShowsDash() {
-        let eva = HomeScreen(app: Launch.app()).waitUntilShown().open(row: "Eva")
-        eva.itemTotal("Jacket").waitForLabel("No price")
-    }
-
     // MARK: - Summary bar
 
     /// LD-10 / LD-11a: to buy, planned, percent and the budget line, like Home.
@@ -160,21 +153,6 @@ final class ListDetailUITests: XCTestCase {
         alex.checkbox("Sunglasses").waitAndTap()
         alex.total.waitForLabel("$280.00")
         alex.progress.waitForLabel("24% bought")
-    }
-
-    /// LD-11: "+1 without price"; LD-11a no budget.
-    @MainActor
-    func testSummaryBarUnpricedAndNoBudget() {
-        let eva = HomeScreen(app: Launch.app()).waitUntilShown().open(row: "Eva")
-        eva.unpriced.waitForLabel("+1 without price")
-        eva.budget.waitForLabel("No budget")
-    }
-
-    /// LD-11a: over budget is the same text as Home (with ⚠ drawn as an image).
-    @MainActor
-    func testSummaryBarOverBudget() {
-        let victoria = HomeScreen(app: Launch.app()).waitUntilShown().open(row: "Victoria")
-        victoria.budget.waitForLabel(containing: "plan €15.00 over budget")
     }
 
     /// LD-11: no items, no summary bar.

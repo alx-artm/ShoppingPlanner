@@ -6,7 +6,9 @@
 //  the rhythm of group headers, the header's VoiceOver label and size, the
 //  two-line header and compact summary bar at accessibility text sizes, the
 //  last row above the summary bar and the single leading grid.
-//  Alex (seed data) gets two more groups, Groceries and Home, for 4 groups.
+//  Alex (seed data) gets two more empty groups, Groceries and Home, for 4 groups: seeded at
+//  launch (`-UITestsAlexExtraGroups`, M7.6), not added through ⋯ → Add Group, which cost up to
+//  ~1 min per group on the slow iPad runner (CI run 45415931941: 220 s for one test).
 //
 
 import XCTest
@@ -20,22 +22,19 @@ final class ListDetailLayoutUITests: XCTestCase {
     private static let groups = ["Vacation", "Birthday", "Groceries", "Home"]
     private static let accessibilityLarge = UIContentSizeCategory.accessibilityLarge.rawValue
 
+    /// Launches with Alex's two extra empty groups seeded (`-UITestsAlexExtraGroups`).
+    @MainActor
+    private func launchWithFourGroups(contentSize: String? = nil) -> XCUIApplication {
+        Launch.app(contentSize: contentSize, alexExtraGroups: ["Groceries", "Home"])
+    }
+
     /// Alex with 4 groups: Vacation (3 items), Birthday (3), Groceries and Home (empty).
     @MainActor
     private func alexWithFourGroups(_ app: XCUIApplication) -> ListDetailScreen {
-        openAlex(app, addingGroups: ["Groceries", "Home"])
-    }
-
-    /// Alex (Vacation, Birthday) with `groups` added after them. Each Add Group is ~8 UI round
-    /// trips, 5–10 s each on a slow CI runner: a test adds only the groups it looks at.
-    @MainActor
-    private func openAlex(_ app: XCUIApplication, addingGroups groups: [String]) -> ListDetailScreen {
         let home = HomeScreen(app: app).waitUntilShown()
         // At accessibility sizes pinned lists are rows, not tiles (HM-02).
-        let alex = home.card("Alex").waitForExistence(timeout: 2)
+        return home.card("Alex").waitForExistence(timeout: 2)
             ? home.open(card: "Alex") : home.open(row: "Alex")
-        for group in groups { alex.addGroup(named: group) }
-        return alex
     }
 
     /// Scrolls the list back to its top.
@@ -75,7 +74,7 @@ final class ListDetailLayoutUITests: XCTestCase {
     /// LD-30: collapsed groups read as a table of contents, 16 pt between two header buttons.
     @MainActor
     func testCollapsedHeadersHaveCompactRhythm() {
-        let app = Launch.app()
+        let app = launchWithFourGroups()
         let alex = alexWithFourGroups(app)
         alex.menuAction("toggleExpanded")
         alex.groupCount("Home").waitToAppear()
@@ -92,7 +91,7 @@ final class ListDetailLayoutUITests: XCTestCase {
     /// LD-30: after an expanded group, 24 pt from its last row ("＋ New Item") to the next header.
     @MainActor
     func testHeaderAfterExpandedGroupHasMoreAir() {
-        let app = Launch.app()
+        let app = launchWithFourGroups()
         let alex = alexWithFourGroups(app)
         scrollToTop(app)
 
@@ -111,10 +110,11 @@ final class ListDetailLayoutUITests: XCTestCase {
     /// Expanded / Collapsed; singular "1 item" and "No price" without prices.
     @MainActor
     func testHeaderAccessibilityLabelAndValue() {
-        let app = Launch.app()
-        // Only Groceries: Home isn't looked at, and on a slow runner (CI run 45367661367,
-        // 5–10 s a step) the second Add Group pushed the test past its 3-minute allowance.
-        let alex = openAlex(app, addingGroups: ["Groceries"])
+        let app = launchWithFourGroups()
+        let alex = alexWithFourGroups(app)
+        // The seeded group is below the fold, and the lazy list hasn't built its rows yet
+        // (Add Group used to scroll there by itself).
+        scrollUntilVisible(alex.addItemButton("Groceries"), in: alex)
         alex.addItem(named: "Milk", to: "Groceries")
 
         let vacation = scrollBack(to: alex.groupHeader("Vacation"), in: app)
@@ -137,9 +137,11 @@ final class ListDetailLayoutUITests: XCTestCase {
     /// LD-34: at the end of the list "＋ Add Group" scrolls fully above the summary bar.
     @MainActor
     func testLastRowScrollsAboveSummaryBar() {
-        let app = Launch.app()
+        let app = launchWithFourGroups()
         let alex = alexWithFourGroups(app)
-        alex.reveal(alex.addGroupRow, maxSwipes: 8)
+        // Drags, not `reveal`: the lazy list hasn't built the last row yet, so it doesn't exist
+        // until the list is scrolled near it (the old Add Group steps scrolled there).
+        scrollUntilVisible(alex.addGroupRow, in: alex)
         app.collectionViews.firstMatch.swipeUp(velocity: .fast)
 
         XCTAssertTrue(alex.addGroupRow.isHittable)
@@ -219,7 +221,7 @@ final class ListDetailLayoutUITests: XCTestCase {
     /// LD-32: at AX-L the group name has its own line: never cut, ⋯ still a 44 pt target.
     @MainActor
     func testHeaderAtAccessibilitySizeKeepsFullName() {
-        let app = Launch.app(contentSize: Self.accessibilityLarge)
+        let app = launchWithFourGroups(contentSize: Self.accessibilityLarge)
         let alex = alexWithFourGroups(app)
         scrollToTop(app)
 
@@ -239,7 +241,7 @@ final class ListDetailLayoutUITests: XCTestCase {
     /// name has the row's whole width ("Sunglasses" was hyphenated "Sun-/glasses" at AX3).
     @MainActor
     func testItemAmountUnderNameAtAccessibilitySize() {
-        let app = Launch.app(contentSize: Self.accessibilityLarge)
+        let app = launchWithFourGroups(contentSize: Self.accessibilityLarge)
         let alex = alexWithFourGroups(app)
         scrollToTop(app)
 
@@ -266,7 +268,7 @@ final class ListDetailLayoutUITests: XCTestCase {
     /// all 4 groups collapsed, "＋ Add Group" scrolls fully above it.
     @MainActor
     func testSummaryBarIsCompactAtAccessibilitySize() {
-        let app = Launch.app(contentSize: Self.accessibilityLarge)
+        let app = launchWithFourGroups(contentSize: Self.accessibilityLarge)
         let alex = alexWithFourGroups(app)
         let toggle = app.buttons["listDetail.summary.toggleForm"]
 

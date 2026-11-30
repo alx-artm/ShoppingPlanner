@@ -524,5 +524,32 @@ struct PlannerStoreTests {
 
             #expect(try container.mainContext.fetchCount(FetchDescriptor<ItemModel>()) == 18)
         }
+
+        /// M7.6: `-UITestsAlexExtraGroups` gives layout UI tests Alex with 4 groups at launch.
+        @Test("Extra seed groups go after Alex's own, empty, in the given order")
+        func seedExtraGroups() throws {
+            let container = try Persistence.makeInMemoryContainer()
+            let lists = try SeedData.populate(container.mainContext)
+
+            try SeedData.appendGroups(["Groceries", "Home"], to: lists.alex, context: container.mainContext)
+
+            let groups = lists.alex.sortedGroups
+            #expect(groups.map(\.name) == ["Vacation", "Birthday", "Groceries", "Home"])
+            #expect(groups.suffix(2).allSatisfy { ($0.items ?? []).isEmpty })
+            #expect(lists.alex.summary.planned == 370, "empty groups change no total")
+            #expect(lists.eva.sortedGroups.count == 2, "other lists are untouched")
+        }
+
+        @Test("-UITestsAlexExtraGroups is read only together with -UITests",
+              arguments: [
+                (["-UITests", "-UITestsAlexExtraGroups", "Groceries,Home"], ["Groceries", "Home"]),
+                (["-UITests", "-UITestsAlexExtraGroups", " Groceries , ,Home "], ["Groceries", "Home"]),
+                (["-UITestsAlexExtraGroups", "Groceries"], []),
+                (["-UITests", "-UITestsAlexExtraGroups"], []),
+                (["-UITests"], []),
+              ])
+        func extraGroupArgument(arguments: [String], expected: [String]) {
+            #expect(LaunchConfiguration.alexExtraGroupNames(arguments: arguments) == expected)
+        }
     }
 }

@@ -71,28 +71,13 @@ final class PlannerUITests: XCTestCase {
         party.goBack().row("Party").waitForLabel(containing: "24")
     }
 
-    // BUG-26: a decimal price keeps its separator, typed with "." or "," in en_US and ru_RU.
-    // One test per case: each launches the app (~50 s on a slow CI runner), and four in one
-    // test went over the 180 s per-test allowance (CI run 44764424769).
-
-    @MainActor
-    func testDecimalPriceWithPointInEnglishUS() {
-        assertDecimalPriceKeepsTheSeparator(language: "en", region: "en_US", price: "12.5")
-    }
-
-    @MainActor
-    func testDecimalPriceWithCommaInEnglishUS() {
-        assertDecimalPriceKeepsTheSeparator(language: "en", region: "en_US", price: "12,5")
-    }
+    // BUG-26: a decimal price keeps its separator. The parsing rules ("12.5" / "12,5" in en_US
+    // and ru_RU, every prefix typed on the way) are unit-tested in MoneyInputTests; this one
+    // case checks the real price field end to end, with the separator that isn't "." (M7.6).
 
     @MainActor
     func testDecimalPriceWithCommaInRussian() {
         assertDecimalPriceKeepsTheSeparator(language: "ru", region: "ru_RU", price: "12,5")
-    }
-
-    @MainActor
-    func testDecimalPriceWithPointInRussian() {
-        assertDecimalPriceKeepsTheSeparator(language: "ru", region: "ru_RU", price: "12.5")
     }
 
     /// Adds "Cake" at `price` × 2 in the given language / region and expects 25 in that region's format.
@@ -107,20 +92,6 @@ final class PlannerUITests: XCTestCase {
         // 12.5 × 2, formatted like the app does for this region ("$25.00", "25,00 $").
         let expected = Decimal(25).formatted(.currency(code: "USD").locale(Locale(identifier: region)))
         eva.itemTotal("Cake").waitForLabel(expected, file: file, line: line)
-    }
-
-    /// DM-12: a new item needs a name: Return on a blank inline line saves nothing.
-    @MainActor
-    func testNewItemWithoutNameCannotBeSaved() {
-        let app = Launch.app()
-        let list = HomeScreen(app: app).waitUntilShown().open(row: "Eva")
-        let before = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'item.row.'")).count
-
-        list.startInline(in: "Toys")
-        app.typeText("   \n")
-
-        list.addItemButton("Toys").waitToAppear() // a blank Return closes inline add
-        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'item.row.'")).count, before)
     }
 
     // MARK: - Complete (DM-16, DM-23)

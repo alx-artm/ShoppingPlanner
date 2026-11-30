@@ -134,46 +134,9 @@ final class ShareComposerUITests: XCTestCase {
         XCTAssertEqual(thumb.value as? String, "Picture", "the picture was saved with the item")
     }
 
-    // MARK: - Validation and Cancel
-
-    /// SE-06: text that is not a price shows "Not a price" and turns Save off until fixed.
-    @MainActor
-    func testInvalidPriceDisablesSave() {
-        let app = Self.launch(scenario: "appText")
-        let composer = ShareComposer(app: app).waitUntilShown()
-        composer.priceField.tap()
-        composer.priceField.typeText("12-3")
-        composer.priceError.waitToAppear()
-        XCTAssertFalse(composer.save.isEnabled)
-        composer.priceField.typeText(XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue)
-        composer.priceError.waitToDisappear()
-        XCTAssertTrue(composer.save.isEnabled)
-    }
-
-    /// SE-09b: Cancel writes nothing.
-    @MainActor
-    func testCancelWritesNothing() {
-        let app = Self.launch(scenario: "appText")
-        let composer = ShareComposer(app: app).waitUntilShown()
-        composer.cancel.waitAndTap()
-        composer.nameField.waitToDisappear()
-        let list = HomeScreen(app: app).waitUntilShown().open(card: "Alex")
-        list.itemRow("Sunglasses").waitToAppear()
-        XCTAssertFalse(list.itemRow("KIVIK 3-seat sofa").exists)
-    }
-
     // MARK: - Name
-
-    /// SE-02a: untouched, the name follows the late title; the card shows it too.
-    @MainActor
-    func testLateTitleReplacesAnUntouchedName() {
-        let app = Self.launch(scenario: "urlOnly")
-        let composer = ShareComposer(app: app).waitUntilShown()
-        let titled = NSPredicate(format: "value == %@", "Preview: slow.example.com")
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: titled, object: composer.nameField)],
-                                        timeout: uiTimeout), .completed, "the late title replaces the host")
-        XCTAssertTrue(composer.linkCard.label.contains("Preview: slow.example.com"), composer.linkCard.label)
-    }
+    // Price validation (SE-06), Cancel (SE-09b) and a late title replacing an untouched name
+    // (SE-02a) are rules of `ShareComposerModel`: ShareExtensionTests (M7.6).
 
     /// SE-02a: once the user typed, the late title only reaches the card, not the name.
     @MainActor

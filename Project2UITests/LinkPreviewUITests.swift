@@ -134,30 +134,6 @@ final class LinkPreviewUITests: XCTestCase {
         XCTAssertFalse(app.buttons["itemEdit.openLinkButton"].exists)
     }
 
-    /// LP-05: text that isn't a web link gets "Not a web link" and no Open button;
-    /// an empty field gets no caption; an edited link hides the card of the saved one.
-    @MainActor
-    func testInvalidLinkShowsCaption() {
-        let (app, eva) = openEva()
-        save(link: "https://kites.example.com", on: "Scooter", in: eva)
-
-        let editor = eva.openItem("Scooter")
-        revealLinkSection(of: editor, showing: linkCard(in: app))
-        editor.replaceText(of: editor.urlField, with: "shop")
-        app.staticTexts["itemEdit.linkError"].waitForLabel("Not a web link")
-        XCTAssertFalse(app.buttons["itemEdit.openLinkButton"].exists)
-        XCTAssertFalse(linkCard(in: app).exists, "the card describes the saved link, not this text")
-
-        editor.replaceText(of: editor.urlField, with: "other.example.com")
-        app.staticTexts["itemEdit.linkError"].waitToDisappear()
-        app.buttons["itemEdit.openLinkButton"].waitToAppear()
-        XCTAssertFalse(linkCard(in: app).exists, "an unsaved link has no card yet")
-
-        editor.replaceText(of: editor.urlField, with: "")
-        XCTAssertFalse(app.staticTexts["itemEdit.linkError"].exists)
-        editor.cancel()
-    }
-
     /// LP-14: at AX3, in Russian and in dark mode the card fits the sheet, nothing is cut.
     @MainActor
     func testCardAtAccessibilitySizeInRussianDarkMode() {

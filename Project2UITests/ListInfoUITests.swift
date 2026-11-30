@@ -66,21 +66,6 @@ final class ListInfoUITests: XCTestCase {
         edit.cancel().row("Kids Room").waitToAppear()
     }
 
-    /// LI-01: ✕ closes without creating anything.
-    @MainActor
-    func testCancelNewListCreatesNothing() {
-        let home = HomeScreen(app: Launch.app()).waitUntilShown()
-
-        let info = home.openNewList()
-        info.typeName("Ghost")
-        info.pickColor("red")
-        _ = info.cancel()
-
-        XCTAssertFalse(home.row("Ghost").exists)
-        XCTAssertFalse(home.card("Ghost").exists)
-        home.row("Eva").waitToAppear()
-    }
-
     /// LI-06: a grid emoji is saved; text typed into "Other…" is flagged and not saved.
     @MainActor
     func testEmojiIconAndInvalidCustomEmoji() {

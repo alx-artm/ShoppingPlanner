@@ -37,6 +37,8 @@ enum Launch {
     static let iCloudStatus = "-UITestsICloudStatus"
     /// With `iCloudStatus`: an empty Home waits this many seconds for the first iCloud import (DM-28).
     static let iCloudFirstImportSeconds = "-UITestsICloudFirstImportSeconds"
+    /// Empty groups seeded after Alex's own, comma-separated (`SeedData.appendGroups`, M7.6).
+    static let alexExtraGroups = "-UITestsAlexExtraGroups"
 
     /// In-memory store with `SeedData` (or empty with `emptyStore: true`), in English / en_US
     /// unless another language and region are given.
@@ -72,6 +74,9 @@ enum Launch {
     /// "restricted", ...). Without it the app behaves as a build without iCloud ("Off").
     /// `iCloudFirstImportSeconds`: with it, an empty Home shows "Looking for your lists in
     /// iCloud…" that long, as if the first import hadn't arrived yet.
+    ///
+    /// `alexExtraGroups`: empty groups seeded after Alex's Vacation and Birthday, for a test
+    /// that needs more groups. Much faster than ⋯ → Add Group in the test (M7.6).
     @MainActor
     static func app(emptyStore: Bool = false, language: String = "en", region: String = "en_US",
                     longUndoToast: Bool = false, toastSeconds: Int? = nil,
@@ -80,7 +85,8 @@ enum Launch {
                     dropInlineNameFocus: Bool = false,
                     contentSize: String? = nil,
                     tipJar: Bool = false, tipJarScenario: String? = nil,
-                    iCloudStatus: String? = nil, iCloudFirstImportSeconds: Int? = nil) -> XCUIApplication {
+                    iCloudStatus: String? = nil, iCloudFirstImportSeconds: Int? = nil,
+                    alexExtraGroups: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         // Appended one by one: one long `+` chain of optional arrays takes the
         // type checker too long on newer Xcode (CI failed with "unable to type-check").
@@ -96,6 +102,7 @@ enum Launch {
         if let tipJarScenario { arguments += [Launch.tipJarScenario, tipJarScenario] }
         if let iCloudStatus { arguments += [Launch.iCloudStatus, iCloudStatus] }
         if let iCloudFirstImportSeconds { arguments += [Launch.iCloudFirstImportSeconds, String(iCloudFirstImportSeconds)] }
+        if !alexExtraGroups.isEmpty { arguments += [Launch.alexExtraGroups, alexExtraGroups.joined(separator: ",")] }
         arguments += locale(language: language, region: region)
         app.launchArguments = arguments
         app.launch()

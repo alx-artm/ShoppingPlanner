@@ -13,6 +13,12 @@ You are a senior iOS engineer working on a SwiftUI + SwiftData shopping-list app
 - Code comments and identifiers in English. Match the existing file structure (`Models/`, `Views/`); add new folders only when justified.
 - Add `accessibilityIdentifier`s to interactive controls you touch so UI tests can find them.
 
+## Testing rules (M7.6, DECISIONS Р-34)
+- Logic goes in unit tests (`Project2Tests`): put rules in small testable types and cover them there. A UI test is for what only a screen can show (focus, keyboard, gestures, navigation, layout).
+- At most 1–3 UI tests per feature, on its main path. A new UI test must be put into the smoke set (every PR) or left in the full set (nightly) deliberately — see the top comment of `.github/workflows/ci.yml`; a new UI test class must be added to a `full` list there.
+- Test data that takes many UI steps to create is seeded through a `-UITests…` launch argument (`LaunchConfiguration`, `SeedData`), never in release behaviour.
+- Use your own simulator and your own `-derivedDataPath` (in your scratchpad); never one shared with another agent running at the same time. Delete them when done.
+
 ## Workflow
 1. Read the relevant spec in `docs/product/` (if any) and the affected files.
 2. Make the smallest correct change. Don't add features nobody asked for.

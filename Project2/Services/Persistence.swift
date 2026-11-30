@@ -141,6 +141,27 @@ enum LaunchConfiguration {
         return count
     }
 
+    /// Together with `-UITests`: `-UITestsAlexExtraGroups Groceries,Home` adds these empty groups
+    /// after Alex's own (`SeedData.appendGroups`). A UI test that needs more groups starts with
+    /// them instead of adding each one through ⋯ → Add Group (~8 UI steps, up to a minute per
+    /// group on a slow CI runner; M7.6).
+    static let uiTestsAlexExtraGroupsArgument = "-UITestsAlexExtraGroups"
+
+    /// The extra group names asked for by a UI test, empty in a normal launch.
+    static var alexExtraGroupNames: [String] {
+        alexExtraGroupNames(arguments: ProcessInfo.processInfo.arguments)
+    }
+
+    /// `-UITestsAlexExtraGroups "A,B"` → ["A", "B"]; only together with `-UITests`.
+    static func alexExtraGroupNames(arguments: [String]) -> [String] {
+        guard arguments.contains(uiTestsArgument),
+              let index = arguments.firstIndex(of: uiTestsAlexExtraGroupsArgument),
+              arguments.indices.contains(index + 1) else { return [] }
+        return arguments[index + 1].split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
     private static func seconds(after argument: String) -> Duration? {
         guard let value = value(after: argument), let seconds = Int(value), seconds > 0 else { return nil }
         return .seconds(seconds)
