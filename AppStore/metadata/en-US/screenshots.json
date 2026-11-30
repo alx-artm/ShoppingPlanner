@@ -1,0 +1,13 @@
+{
+  "frames": [
+    { "id": "S1", "headline": "Plan big purchases. Stay on budget.", "subline": "No account · No ads · iCloud sync" },
+    { "id": "S2", "headline": "Gifts for everyone, on budget", "subline": "One group per person, with what's left to spend" },
+    { "id": "S3", "headline": "Save products right from Safari", "subline": "Name, picture and price filled in for you" },
+    { "id": "S4", "headline": "★ See what you can't skip" },
+    { "id": "S5", "headline": "Links with pictures and prices" },
+    { "id": "S6", "headline": "Every trip in its own currency", "theme": "dark" },
+    { "id": "P1", "headline": "Your whole plan at a glance" },
+    { "id": "P2", "headline": "Made for iPad. Synced via iCloud." },
+    { "id": "P3", "headline": "Gifts, trips, renovations", "theme": "dark" }
+  ]
+}
