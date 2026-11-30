@@ -44,7 +44,7 @@ struct ShareRootView: View {
                 onClose: onCancel)
         case .unavailable:
             ShareMessageView(
-                title: "Shopping Planner isn't available right now",
+                title: "Sumwise isn't available right now",
                 message: "Open the app and try again.",
                 systemImage: "exclamationmark.triangle",
                 identifier: "share.unavailable",

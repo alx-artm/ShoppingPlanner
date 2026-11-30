@@ -2228,6 +2228,16 @@
         }
       }
     },
+    "Privacy Policy" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Политика конфиденциальности"
+          }
+        }
+      }
+    },
     "Purchase couldn't be verified" : {
       "localizations" : {
         "ru" : {
@@ -2321,6 +2331,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Количество: %lld"
+          }
+        }
+      }
+    },
+    "Rate on App Store" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оценить в App Store"
           }
         }
       }
@@ -2527,27 +2547,6 @@
         }
       }
     },
-    "Shopping Planner is made by one developer. If it helps you, you can leave a tip. Tips don't unlock anything — every feature stays free." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shopping Planner делает один разработчик. Если приложение вам помогает, можно оставить чаевые. Они ничего не открывают — все функции остаются бесплатными."
-          }
-        }
-      }
-    },
-    "Shopping Planner isn't available right now" : {
-      "comment" : "Share Extension: the app's data could not be opened.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shopping Planner сейчас недоступен"
-          }
-        }
-      }
-    },
     "Show Completed" : {
       "comment" : "List menu.",
       "localizations" : {
@@ -2728,6 +2727,37 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Рекомендуемые"
+          }
+        }
+      }
+    },
+    "Sumwise is made by one developer. If it helps you, you can leave a tip. Tips don't unlock anything — every feature stays free." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sumwise делает один разработчик. Если приложение вам помогает, можно оставить чаевые. Они ничего не открывают — все функции остаются бесплатными."
+          }
+        }
+      }
+    },
+    "Sumwise isn't available right now" : {
+      "comment" : "Share Extension: the app's data could not be opened.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sumwise сейчас недоступен"
+          }
+        }
+      }
+    },
+    "Support" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поддержка"
           }
         }
       }
