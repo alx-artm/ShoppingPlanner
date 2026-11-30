@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+  <rect width="800" height="600" fill="#F3EBDD"/>
+  <ellipse cx="400" cy="486" rx="260" ry="18" fill="#5A4632" opacity="0.12"/>
+  <g>
+    <rect x="170" y="380" width="240" height="100" rx="10" fill="#3C7DB5"/>
+    <rect x="190" y="360" width="40" height="22" rx="5" fill="#3C7DB5"/><rect x="250" y="360" width="40" height="22" rx="5" fill="#3C7DB5"/>
+    <rect x="310" y="360" width="40" height="22" rx="5" fill="#3C7DB5"/><rect x="370" y="360" width="30" height="22" rx="5" fill="#3C7DB5"/>
+  </g>
+  <g>
+    <rect x="420" y="380" width="200" height="100" rx="10" fill="#4FA36B"/>
+    <rect x="440" y="360" width="40" height="22" rx="5" fill="#4FA36B"/><rect x="500" y="360" width="40" height="22" rx="5" fill="#4FA36B"/>
+    <rect x="560" y="360" width="40" height="22" rx="5" fill="#4FA36B"/>
+  </g>
+  <g>
+    <rect x="250" y="270" width="250" height="100" rx="10" fill="#E2574C"/>
+    <rect x="270" y="250" width="40" height="22" rx="5" fill="#E2574C"/><rect x="330" y="250" width="40" height="22" rx="5" fill="#E2574C"/>
+    <rect x="390" y="250" width="40" height="22" rx="5" fill="#E2574C"/><rect x="450" y="250" width="40" height="22" rx="5" fill="#E2574C"/>
+  </g>
+  <g>
+    <rect x="320" y="160" width="130" height="100" rx="10" fill="#F2B134"/>
+    <rect x="340" y="140" width="40" height="22" rx="5" fill="#F2B134"/><rect x="400" y="140" width="40" height="22" rx="5" fill="#F2B134"/>
+  </g>
+  <g fill="#FFFFFF" opacity="0.12">
+    <rect x="170" y="380" width="240" height="20" rx="10"/><rect x="420" y="380" width="200" height="20" rx="10"/>
+    <rect x="250" y="270" width="250" height="20" rx="10"/><rect x="320" y="160" width="130" height="20" rx="10"/>
+  </g>
+</svg>

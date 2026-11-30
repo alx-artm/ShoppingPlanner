@@ -162,6 +162,24 @@ enum LaunchConfiguration {
             .filter { !$0.isEmpty }
     }
 
+    /// Together with `-UITests`: the App Store screenshot data (`DemoData`, spec 13 §5.4) instead
+    /// of `SeedData`, in the launch language. Only `AppStoreScreenshotsUITests` uses it.
+    static let uiTestsDemoDataArgument = "-UITestsDemoData"
+
+    static var wantsDemoData: Bool {
+        isUITesting && ProcessInfo.processInfo.arguments.contains(uiTestsDemoDataArgument)
+    }
+
+    /// Together with `-UITests -UITestsDemoData`: `-UITestsDemoPictures <folder>`, the product
+    /// pictures of the demo data (`<name>.png`, kept in the UI test bundle). Without it the
+    /// demo links have no pictures.
+    static let uiTestsDemoPicturesArgument = "-UITestsDemoPictures"
+
+    /// The pictures folder asked for by a UI test, `nil` in a normal launch.
+    static var demoPicturesDirectory: URL? {
+        value(after: uiTestsDemoPicturesArgument).map { URL(fileURLWithPath: $0, isDirectory: true) }
+    }
+
     private static func seconds(after argument: String) -> Duration? {
         guard let value = value(after: argument), let seconds = Int(value), seconds > 0 else { return nil }
         return .seconds(seconds)

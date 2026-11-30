@@ -72,12 +72,17 @@ struct AppEnvironment {
     let shareInbox: ShareInbox?
 
     /// Normal launch: on-disk store in the App Group folder, synced with iCloud (M6).
-    /// `-UITests`: in-memory store with `SeedData`. Unit test host: empty in-memory store.
+    /// `-UITests`: in-memory store with `SeedData` (`DemoData` with `-UITestsDemoData`).
+    /// Unit test host: empty in-memory store.
     /// Tests never touch CloudKit.
     static func make() throws -> AppEnvironment {
         if LaunchConfiguration.isUITesting {
             let container = try Persistence.makeInMemoryContainer()
-            if !LaunchConfiguration.wantsEmptyStore {
+            if LaunchConfiguration.wantsDemoData {
+                // App Store screenshots (spec 13 §5.4): their own lists, in the launch language.
+                let pictures = LaunchConfiguration.demoPicturesDirectory.map(DemoData.loadPictures(from:)) ?? [:]
+                try DemoData.populate(container.mainContext, language: .forLaunch(), pictures: pictures)
+            } else if !LaunchConfiguration.wantsEmptyStore {
                 let lists = try SeedData.populate(container.mainContext)
                 let extraGroups = LaunchConfiguration.alexExtraGroupNames
                 if !extraGroups.isEmpty {
