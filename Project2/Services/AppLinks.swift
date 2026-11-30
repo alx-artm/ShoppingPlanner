@@ -10,9 +10,8 @@ import Foundation
 
 enum AppLinks {
     /// The numeric Apple ID of the app (App Store Connect → App Information → Apple ID).
-    /// `nil` until the App Store Connect record exists: while it is `nil` (or not a number)
-    /// Settings shows no "Rate on App Store" row.
-    static let appStoreID: String? = nil
+    /// While it is `nil` (or not a number) Settings shows no "Rate on App Store" row.
+    static let appStoreID: String? = "6840884436"
 
     // Literal https addresses, checked by AppLinksTests: the force unwrap can't fail at runtime.
     static let privacyPolicy = URL(string: "https://alx-artm.github.io/sumwise-site/privacy/")!

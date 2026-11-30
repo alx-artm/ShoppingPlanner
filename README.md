@@ -1,6 +1,6 @@
-# Shopping Planner
+# Sumwise
 
-> Working title. Plan big purchases and stay on budget.
+> Shopping & Budget: plan big purchases and stay on budget.
 
 [![CI](https://github.com/alx-artm/ShoppingPlanner/actions/workflows/ci.yml/badge.svg)](https://github.com/alx-artm/ShoppingPlanner/actions/workflows/ci.yml)
 ![Platform](https://img.shields.io/badge/platform-iOS-lightgrey)

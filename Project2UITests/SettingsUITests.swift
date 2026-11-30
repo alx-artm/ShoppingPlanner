@@ -79,7 +79,7 @@ final class SettingsUITests: XCTestCase {
         picker.row("EUR").waitToDisappear()
     }
 
-    /// Spec 13 AS-12: About has Privacy Policy and Support links next to the version.
+    /// Spec 13 AS-12: About has Privacy Policy, Support and Rate on App Store next to the version.
     /// Not tapped: they leave the app for Safari (the URLs are unit-tested in AppLinksTests).
     /// Full set only (nightly): a static section, not a main path, nothing a PR is likely to break.
     @MainActor
@@ -90,7 +90,7 @@ final class SettingsUITests: XCTestCase {
         settings.supportLink.scrollIntoViewLazily(within: app.collectionViews.firstMatch)
         settings.privacyLink.waitToBeHittable()
         settings.version.waitToAppear()
-        // AppLinks.appStoreID is nil until the App Store Connect record exists: no Rate row.
-        XCTAssertFalse(settings.rateLink.exists, "Rate on App Store needs the app ID")
+        // AppLinks.appStoreID is set (App Store Connect record), so the Rate row is shown.
+        XCTAssertTrue(settings.rateLink.exists, "Rate on App Store shows once the app ID is set")
     }
 }
