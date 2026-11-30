@@ -131,6 +131,7 @@
 		5FE78AECCFD98A6F80E44FE4 /* ShareComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE7812A186093A9AEBA28C7 /* ShareComposerView.swift */; };
 		5FE720F1F4AC93DB00DD9B47 /* ShareComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE7812A186093A9AEBA28C7 /* ShareComposerView.swift */; };
 		5FE70ED5D53E6812E3FD1E23 /* ShareComposerTestHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE7A7B5CD6C0F7B2D490068 /* ShareComposerTestHost.swift */; };
+		5FE8A1000000000000000014 /* DemoProductPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE8A1000000000000000013 /* DemoProductPage.swift */; };
 		5FE791792501F538242DEFEE /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5FE7714C59ACE9AC11AF546F /* PrivacyInfo.xcprivacy */; };
 		5FE8A1000000000000000002 /* SharePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE8A1000000000000000001 /* SharePage.swift */; };
 		5FE8A1000000000000000003 /* SharePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE8A1000000000000000001 /* SharePage.swift */; };
@@ -272,6 +273,7 @@
 		5FE7095B89EB0AFAF1EC1049 /* ShareComposerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareComposerModel.swift; sourceTree = "<group>"; };
 		5FE7812A186093A9AEBA28C7 /* ShareComposerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareComposerView.swift; sourceTree = "<group>"; };
 		5FE7A7B5CD6C0F7B2D490068 /* ShareComposerTestHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareComposerTestHost.swift; sourceTree = "<group>"; };
+		5FE8A1000000000000000013 /* DemoProductPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoProductPage.swift; sourceTree = "<group>"; };
 		5FE7714C59ACE9AC11AF546F /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5FE8A1000000000000000001 /* SharePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePage.swift; sourceTree = "<group>"; };
 		5FE8A1000000000000000004 /* ShareImageLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareImageLoader.swift; sourceTree = "<group>"; };
@@ -465,6 +467,7 @@
 				5FBAC0DE2F25000100000011 /* LinkThumbnailTile.swift */,
 				5FE7812A186093A9AEBA28C7 /* ShareComposerView.swift */,
 				5FE7A7B5CD6C0F7B2D490068 /* ShareComposerTestHost.swift */,
+				5FE8A1000000000000000013 /* DemoProductPage.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -759,6 +762,7 @@
 				5FE8A1000000000000000005 /* ShareImageLoader.swift in Sources */,
 				5FE78AECCFD98A6F80E44FE4 /* ShareComposerView.swift in Sources */,
 				5FE70ED5D53E6812E3FD1E23 /* ShareComposerTestHost.swift in Sources */,
+				5FE8A1000000000000000014 /* DemoProductPage.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

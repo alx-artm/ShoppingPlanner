@@ -1,0 +1,70 @@
+#!/bin/zsh
+#
+# capture-screenshots — the raw App Store screenshots (spec 13 §5.6, R-10).
+#
+# Creates two throwaway simulators (iPhone 17 Pro Max, iPad Pro 13-inch (M5)), sets the status
+# bar to 9:41 / full battery, runs AppStoreScreenshotsUITests (EN + RU) on each, and copies the
+# attachments into AppStore/screenshots/raw/<locale>/<device>/<frame>.png. The simulators and
+# the build folder are deleted at the end.
+#
+# Usage (from the repo root): scripts/capture-screenshots [runtime-id]
+#   runtime-id: e.g. com.apple.CoreSimulator.SimRuntime.iOS-27-2 (default: the newest iOS).
+# Then: scripts/frame-screenshots
+#
+set -euo pipefail
+
+ROOT=${0:A:h:h}
+cd "$ROOT"
+RUNTIME=${1:-$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="iOS" and x["isAvailable"]]; print(sorted(r, key=lambda x: [int(p) for p in x["version"].split(".")])[-1]["identifier"])')}
+WORK=$(mktemp -d -t sumwise-screenshots)
+OUT="$ROOT/AppStore/screenshots/raw"
+typeset -A DEVICES
+DEVICES=(
+  iphone-6-9 com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max
+  ipad-13    com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB
+)
+CREATED=()
+cleanup() {
+  for udid in $CREATED; do xcrun simctl delete "$udid" 2>/dev/null || true; done
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+echo "Runtime: $RUNTIME"
+for device type in ${(kv)DEVICES}; do
+  udid=$(xcrun simctl create "Screenshots $device" "$type" "$RUNTIME")
+  CREATED+=$udid
+  # The status bar formats the time with the device's own region: en_US gives "9:41".
+  xcrun simctl boot "$udid"
+  xcrun simctl bootstatus "$udid" -b >/dev/null
+  xcrun simctl spawn "$udid" defaults write -g AppleLocale -string en_US
+  xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array en
+  xcrun simctl shutdown "$udid"
+  xcrun simctl boot "$udid"
+  xcrun simctl bootstatus "$udid" -b >/dev/null
+  xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active \
+    --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+
+  echo "== $device ($udid)"
+  xcodebuild test -project Project2.xcodeproj -scheme Project2 \
+    -destination "id=$udid" -derivedDataPath "$WORK/dd" \
+    -only-testing:Project2UITests/AppStoreScreenshotsUITests \
+    -resultBundlePath "$WORK/$device.xcresult" -quiet
+
+  xcrun xcresulttool export attachments --path "$WORK/$device.xcresult" --output-path "$WORK/$device"
+  # manifest.json: [{ attachments: [{ exportedFileName, suggestedHumanReadableName }] }]
+  python3 - "$WORK/$device" "$OUT" <<'PY'
+import json, os, re, shutil, sys
+src, out = sys.argv[1], sys.argv[2]
+for test in json.load(open(os.path.join(src, "manifest.json"))):
+    for a in test["attachments"]:
+        m = re.match(r"([A-Za-z-]+)_([a-z0-9-]+)_([SP]\d)(?:_|\.|$)", a["suggestedHumanReadableName"])
+        if not m:
+            continue
+        locale, device, frame = m.groups()
+        os.makedirs(os.path.join(out, locale, device), exist_ok=True)
+        target = os.path.join(out, locale, device, frame + ".png")
+        shutil.copy(os.path.join(src, a["exportedFileName"]), target)
+        print(target)
+PY
+done
