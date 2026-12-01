@@ -32,9 +32,8 @@ final class ShareComposerUITests: XCTestCase {
         XCTAssertEqual(composer.mustHaveToggle.value as? String, "0", "★ is off by default (B6)")
         attachScreenshot(of: app, named: "composer-light")
 
-        // Before typing: the keyboard would cover the row. The switch sits at its trailing edge.
-        composer.mustHaveToggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        composer.mustHaveToggle.waitForValue("1")
+        // Before typing: the keyboard would cover the row.
+        composer.mustHaveToggle.turnOnSwitch()
         composer.priceField.tap()
         // iPad: the price is typed on the number pad popover, and the popover is closed before
         // Save, or its dismiss region eats the tap and the sheet stays (CI, PR #26).
