@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+  <defs>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFE7A8" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#FFE7A8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="600" fill="#F3EBDD"/>
+  <line x1="290" y1="0" x2="290" y2="250" stroke="#2B2B2E" stroke-width="4"/>
+  <line x1="510" y1="0" x2="510" y2="190" stroke="#2B2B2E" stroke-width="4"/>
+  <ellipse cx="290" cy="380" rx="120" ry="90" fill="url(#glow)"/>
+  <ellipse cx="510" cy="320" rx="120" ry="90" fill="url(#glow)"/>
+  <rect x="276" y="240" width="28" height="26" rx="6" fill="#C9A24A"/>
+  <path d="M190 360 C190 300 236 262 290 262 C344 262 390 300 390 360 Z" fill="#5E7F6E"/>
+  <ellipse cx="290" cy="360" rx="100" ry="14" fill="#4C6B5B"/>
+  <ellipse cx="290" cy="364" rx="30" ry="12" fill="#FFF1C9"/>
+  <rect x="496" y="180" width="28" height="26" rx="6" fill="#C9A24A"/>
+  <path d="M410 300 C410 240 456 202 510 202 C564 202 610 240 610 300 Z" fill="#5E7F6E"/>
+  <ellipse cx="510" cy="300" rx="100" ry="14" fill="#4C6B5B"/>
+  <ellipse cx="510" cy="304" rx="30" ry="12" fill="#FFF1C9"/>
+</svg>

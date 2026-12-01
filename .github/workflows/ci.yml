@@ -38,6 +38,9 @@ name: CI
 # iPhone, so it is only in the iPad lists. TipJarStoreKitUITests is deliberately in no list:
 # with Xcode 27.2 the pinned iOS 26.5 runtime ignores local StoreKit configurations (checked
 # locally), so it would only skip. Run it locally on an iOS 27 simulator.
+# AppStoreScreenshotsUITests is in no list either: it is not a test but the App Store
+# screenshot generator (spec 13 §5.6). It is run by hand before a release, see the comment at
+# the top of Project2UITests/AppStoreScreenshotsUITests.swift.
 
 on:
   pull_request:

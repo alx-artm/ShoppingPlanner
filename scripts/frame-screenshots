@@ -1,0 +1,339 @@
+#!/usr/bin/env swift
+//
+//  frame-screenshots — the final App Store screenshots (spec 13 §5.5, §5.6, R-10).
+//
+//  Puts every raw screenshot (AppStore/screenshots/raw/<locale>/<device>/<frame>.png, made by
+//  scripts/capture-screenshots) into a drawn device frame on the plum gradient, with the
+//  headline from AppStore/metadata/<locale>/screenshots.json, at the exact App Store size:
+//  iPhone 6.9" 1320 × 2868, iPad 13" 2064 × 2752. CoreGraphics + AppKit only: no external
+//  tools, nothing is uploaded anywhere.
+//
+//  Usage (from the repo root):
+//    scripts/frame-screenshots [--variant a|b] [--locales en-US,ru] [--frames S1,S2]
+//                              [--out <folder>] [--contact-sheet <file.png>]
+//  --variant a   headline only (default)
+//  --variant b   headline + a smaller subline (frames without a subline get none)
+//  --out         default AppStore/screenshots/framed; files land in <out>/<locale>/<device>/
+//  --contact-sheet  also writes all produced frames side by side, small, into one PNG
+//
+//  screenshots.json: { "frames": [ { "id": "S1", "headline": "…", "subline": "…",
+//  "theme": "dark" } ] }. "theme": "dark" makes the gradient darker (S6, P3).
+//
+
+import AppKit
+import Foundation
+
+// MARK: - Options
+
+struct Options {
+    var variant = "a"
+    var locales: [String]? = nil
+    var frames: Set<String>? = nil
+    var out = "AppStore/screenshots/framed"
+    var contactSheet: String? = nil
+}
+
+var options = Options()
+var arguments = Array(CommandLine.arguments.dropFirst())
+while !arguments.isEmpty {
+    let flag = arguments.removeFirst()
+    guard let value = arguments.first else { fatalError("\(flag) needs a value") }
+    arguments.removeFirst()
+    switch flag {
+    case "--variant": options.variant = value
+    case "--locales": options.locales = value.split(separator: ",").map(String.init)
+    case "--frames": options.frames = Set(value.split(separator: ",").map(String.init))
+    case "--out": options.out = value
+    case "--contact-sheet": options.contactSheet = value
+    default: fatalError("Unknown option \(flag)")
+    }
+}
+
+let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+let rawRoot = root.appending(path: "AppStore/screenshots/raw")
+let outRoot = URL(fileURLWithPath: options.out, relativeTo: root)
+
+// MARK: - Style (spec 13 §5.5)
+
+func color(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
+    CGColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
+}
+
+/// Brighter than the app icon's night plum (#4E2573 → #1F0D33), so the two don't merge.
+let lightGradient = (top: color(0x8E3BC4), bottom: color(0x5E2386))
+/// The same plum, lower in brightness, for the dark-theme frames.
+let darkGradient = (top: color(0x6A2C93), bottom: color(0x3A1556))
+
+/// Layout of one device class, in output pixels.
+struct DeviceStyle {
+    let canvas: CGSize
+    /// The screen's width in the frame; the raw screenshot is scaled to it.
+    let screenWidth: CGFloat
+    let bezel: CGFloat
+    /// The display's own corner radius at this scale.
+    let screenRadius: CGFloat
+    let headlineSize: CGFloat
+    let sublineSize: CGFloat
+    let topMargin: CGFloat
+    let sideMargin: CGFloat
+    /// Space between the text and the device.
+    let gap: CGFloat
+    /// The iPhone's Dynamic Island, in screen points × scale; `nil` for iPad.
+    let island: CGSize?
+    let islandTop: CGFloat
+    let hasSideButtons: Bool
+
+    static let iPhone = DeviceStyle(
+        canvas: CGSize(width: 1320, height: 2868), screenWidth: 1060, bezel: 30, screenRadius: 150,
+        headlineSize: 104, sublineSize: 50, topMargin: 150, sideMargin: 90, gap: 96,
+        island: CGSize(width: 300, height: 88), islandTop: 30, hasSideButtons: true)
+    static let iPad = DeviceStyle(
+        canvas: CGSize(width: 2064, height: 2752), screenWidth: 1720, bezel: 44, screenRadius: 44,
+        headlineSize: 120, sublineSize: 58, topMargin: 150, sideMargin: 160, gap: 100,
+        island: nil, islandTop: 0, hasSideButtons: false)
+
+    static func forDevice(_ name: String) -> DeviceStyle { name.hasPrefix("ipad") ? .iPad : .iPhone }
+}
+
+// MARK: - Metadata
+
+struct Frame: Decodable {
+    let id: String
+    let headline: String
+    let subline: String?
+    let theme: String?
+}
+
+struct Metadata: Decodable {
+    let frames: [Frame]
+}
+
+func metadata(for locale: String) -> [String: Frame] {
+    let file = root.appending(path: "AppStore/metadata/\(locale)/screenshots.json")
+    guard let data = try? Data(contentsOf: file),
+          let decoded = try? JSONDecoder().decode(Metadata.self, from: data) else {
+        fatalError("Can't read \(file.path)")
+    }
+    return Dictionary(uniqueKeysWithValues: decoded.frames.map { ($0.id, $0) })
+}
+
+// MARK: - Text
+
+func roundedFont(size: CGFloat, weight: NSFont.Weight) -> NSFont {
+    let base = NSFont.systemFont(ofSize: size, weight: weight)
+    guard let rounded = base.fontDescriptor.withDesign(.rounded) else { return base }
+    return NSFont(descriptor: rounded, size: size) ?? base
+}
+
+func attributed(_ text: String, font: NSFont, color: NSColor) -> NSAttributedString {
+    let paragraph = NSMutableParagraphStyle()
+    paragraph.alignment = .center
+    paragraph.lineHeightMultiple = 0.95
+    return NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color,
+                                                          .paragraphStyle: paragraph])
+}
+
+func width(of text: String, font: NSFont) -> CGFloat {
+    attributed(text, font: font, color: .white).size().width
+}
+
+/// One line when it fits, otherwise two lines split where they are most even (no lonely word).
+func balancedLines(_ text: String, font: NSFont, maxWidth: CGFloat) -> String {
+    if width(of: text, font: font) <= maxWidth { return text }
+    let words = text.split(separator: " ").map(String.init)
+    guard words.count > 1 else { return text }
+    var best = text
+    var bestWidth = CGFloat.infinity
+    for split in 1..<words.count {
+        let first = words[..<split].joined(separator: " ")
+        let second = words[split...].joined(separator: " ")
+        let widest = max(width(of: first, font: font), width(of: second, font: font))
+        if widest < bestWidth {
+            bestWidth = widest
+            best = first + "\n" + second
+        }
+    }
+    return best
+}
+
+/// Draws centered text with its top at `top` (y grows downwards); returns its height.
+@discardableResult
+func drawText(_ text: NSAttributedString, top: CGFloat, in canvas: CGSize, maxWidth: CGFloat) -> CGFloat {
+    let bounds = text.boundingRect(with: CGSize(width: maxWidth, height: .greatestFiniteMagnitude),
+                                   options: [.usesLineFragmentOrigin, .usesFontLeading])
+    let rect = CGRect(x: (canvas.width - maxWidth) / 2, y: canvas.height - top - ceil(bounds.height),
+                      width: maxWidth, height: ceil(bounds.height))
+    text.draw(with: rect, options: [.usesLineFragmentOrigin, .usesFontLeading])
+    return ceil(bounds.height)
+}
+
+// MARK: - Drawing
+
+func loadImage(_ url: URL) -> CGImage? {
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+    return CGImageSourceCreateImageAtIndex(source, 0, nil)
+}
+
+func savePNG(_ image: CGImage, to url: URL) throws {
+    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    guard let destination = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else {
+        throw CocoaError(.fileWriteUnknown)
+    }
+    CGImageDestinationAddImage(destination, image, nil)
+    guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
+}
+
+func makeContext(_ size: CGSize) -> CGContext {
+    // No alpha: App Store Connect rejects screenshots with an alpha channel.
+    CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+}
+
+/// A clean device: dark rim, thin light edge, side buttons, the screen, and the iPhone's island.
+func drawDevice(_ screenshot: CGImage, style: DeviceStyle, top: CGFloat, in context: CGContext) {
+    let canvas = style.canvas
+    let scale = style.screenWidth / CGFloat(screenshot.width)
+    let screenSize = CGSize(width: style.screenWidth, height: CGFloat(screenshot.height) * scale)
+    // CoreGraphics' y grows upwards: convert from "top".
+    let screen = CGRect(x: (canvas.width - screenSize.width) / 2, y: canvas.height - top - style.bezel - screenSize.height,
+                        width: screenSize.width, height: screenSize.height)
+    let body = screen.insetBy(dx: -style.bezel, dy: -style.bezel)
+    let bodyRadius = style.screenRadius + style.bezel
+
+    if style.hasSideButtons {
+        context.setFillColor(color(0x2A2A2E))
+        let buttonWidth: CGFloat = 12
+        for (offset, length) in [(CGFloat(420), CGFloat(110)), (560, 170), (760, 170)] {
+            let y = body.maxY - offset - length
+            context.addPath(CGPath(roundedRect: CGRect(x: body.minX - buttonWidth + 3, y: y, width: buttonWidth, height: length),
+                                   cornerWidth: 5, cornerHeight: 5, transform: nil))
+        }
+        let power = CGRect(x: body.maxX - 3, y: body.maxY - 640 - 260, width: buttonWidth, height: 260)
+        context.addPath(CGPath(roundedRect: power, cornerWidth: 5, cornerHeight: 5, transform: nil))
+        context.fillPath()
+    }
+
+    // Soft shadow under the body.
+    context.saveGState()
+    context.setShadow(offset: CGSize(width: 0, height: -24), blur: 80, color: color(0x1A0730, 0.45))
+    context.setFillColor(color(0x1C1C1F))
+    context.addPath(CGPath(roundedRect: body, cornerWidth: bodyRadius, cornerHeight: bodyRadius, transform: nil))
+    context.fillPath()
+    context.restoreGState()
+
+    // Edge highlight: a thin lighter ring, like a polished frame.
+    context.setStrokeColor(color(0x5A5A60))
+    context.setLineWidth(4)
+    let edge = body.insetBy(dx: 2, dy: 2)
+    context.addPath(CGPath(roundedRect: edge, cornerWidth: bodyRadius - 2, cornerHeight: bodyRadius - 2, transform: nil))
+    context.strokePath()
+    context.setFillColor(color(0x050506))
+    let inner = body.insetBy(dx: style.bezel * 0.35, dy: style.bezel * 0.35)
+    let innerRadius = bodyRadius - style.bezel * 0.35
+    context.addPath(CGPath(roundedRect: inner, cornerWidth: innerRadius, cornerHeight: innerRadius, transform: nil))
+    context.fillPath()
+
+    // The screen.
+    context.saveGState()
+    context.addPath(CGPath(roundedRect: screen, cornerWidth: style.screenRadius, cornerHeight: style.screenRadius, transform: nil))
+    context.clip()
+    context.interpolationQuality = .high
+    context.draw(screenshot, in: screen)
+    context.restoreGState()
+
+    if let island = style.island {
+        let rect = CGRect(x: screen.midX - island.width / 2, y: screen.maxY - style.islandTop - island.height,
+                          width: island.width, height: island.height)
+        context.setFillColor(color(0x000000))
+        context.addPath(CGPath(roundedRect: rect, cornerWidth: island.height / 2, cornerHeight: island.height / 2, transform: nil))
+        context.fillPath()
+    }
+}
+
+func render(screenshot: CGImage, frame: Frame, style: DeviceStyle, variant: String) -> CGImage {
+    let canvas = style.canvas
+    let context = makeContext(canvas)
+    let gradientColors = frame.theme == "dark" ? darkGradient : lightGradient
+    let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
+                              colors: [gradientColors.top, gradientColors.bottom] as CFArray, locations: [0, 1])!
+    context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: canvas.height), end: CGPoint(x: canvas.width * 0.3, y: 0),
+                               options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+    let maxWidth = canvas.width - style.sideMargin * 2
+    let headlineFont = roundedFont(size: style.headlineSize, weight: .bold)
+    let headline = balancedLines(frame.headline, font: headlineFont, maxWidth: maxWidth)
+    var y = style.topMargin
+    y += drawText(attributed(headline, font: headlineFont, color: .white), top: y, in: canvas, maxWidth: maxWidth)
+    if variant == "b", let subline = frame.subline {
+        y += style.sublineSize * 0.5
+        let sublineFont = roundedFont(size: style.sublineSize, weight: .medium)
+        y += drawText(attributed(subline, font: sublineFont, color: NSColor.white.withAlphaComponent(0.82)),
+                      top: y, in: canvas, maxWidth: maxWidth)
+    }
+    NSGraphicsContext.restoreGraphicsState()
+
+    drawDevice(screenshot, style: style, top: y + style.gap, in: context)
+    return context.makeImage()!
+}
+
+// MARK: - Contact sheet
+
+func contactSheet(_ images: [CGImage], cellHeight: CGFloat = 900, gap: CGFloat = 40) -> CGImage {
+    let widths = images.map { CGFloat($0.width) * cellHeight / CGFloat($0.height) }
+    let size = CGSize(width: widths.reduce(0, +) + gap * CGFloat(images.count + 1), height: cellHeight + gap * 2)
+    let context = makeContext(size)
+    context.setFillColor(color(0xF2F2F5))
+    context.fill(CGRect(origin: .zero, size: size))
+    context.interpolationQuality = .high
+    var x = gap
+    for (image, width) in zip(images, widths) {
+        context.draw(image, in: CGRect(x: x, y: gap, width: width, height: cellHeight))
+        x += width + gap
+    }
+    return context.makeImage()!
+}
+
+// MARK: - Main
+
+let locales = options.locales ?? ((try? FileManager.default.contentsOfDirectory(atPath: rawRoot.path)) ?? [])
+    .filter { !$0.hasPrefix(".") }.sorted()
+guard !locales.isEmpty else { fatalError("No raw screenshots in \(rawRoot.path); run scripts/capture-screenshots") }
+
+var produced: [CGImage] = []
+for locale in locales {
+    let frames = metadata(for: locale)
+    let localeFolder = rawRoot.appending(path: locale)
+    let devices = ((try? FileManager.default.contentsOfDirectory(atPath: localeFolder.path)) ?? [])
+        .filter { !$0.hasPrefix(".") }
+        .sorted { $0.hasPrefix("iphone") && !$1.hasPrefix("iphone") || ($0.hasPrefix("iphone") == $1.hasPrefix("iphone") && $0 < $1) }
+    for device in devices {
+        let style = DeviceStyle.forDevice(device)
+        let files = ((try? FileManager.default.contentsOfDirectory(atPath: localeFolder.appending(path: device).path)) ?? [])
+            .filter { $0.hasSuffix(".png") }.sorted()
+        for file in files {
+            let id = String(file.dropLast(4))
+            if let wanted = options.frames, !wanted.contains(id) { continue }
+            guard let frame = frames[id] else {
+                print("skip \(locale)/\(device)/\(file): no headline for \(id)")
+                continue
+            }
+            guard let screenshot = loadImage(localeFolder.appending(path: "\(device)/\(file)")) else {
+                fatalError("Can't read \(locale)/\(device)/\(file)")
+            }
+            let image = render(screenshot: screenshot, frame: frame, style: style, variant: options.variant)
+            let target = outRoot.appending(path: "\(locale)/\(device)/\(file)")
+            try savePNG(image, to: target)
+            produced.append(image)
+            print("\(target.path) \(image.width)×\(image.height)")
+        }
+    }
+}
+
+if let sheet = options.contactSheet, !produced.isEmpty {
+    let url = URL(fileURLWithPath: sheet, relativeTo: root)
+    try savePNG(contactSheet(produced), to: url)
+    print("contact sheet: \(url.path)")
+}

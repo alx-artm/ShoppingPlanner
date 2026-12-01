@@ -84,6 +84,7 @@
 		5FCB6D352DF976930099AB52 /* GroupModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FCB6D162DF976930099AB52 /* GroupModel.swift */; };
 		5FCB6D362DF976930099AB52 /* ItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FCB6D202DF976930099AB52 /* ItemView.swift */; };
 		5FCB6D382DF976930099AB52 /* SampleData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FCB6D1A2DF976930099AB52 /* SampleData.swift */; };
+		5FE8A1000000000000000012 /* DemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE8A1000000000000000011 /* DemoData.swift */; };
 		5FCB6D3A2DF976930099AB52 /* ItemRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FCB6D1F2DF976930099AB52 /* ItemRowView.swift */; };
 		5FCB6D3B2DF976930099AB52 /* ItemModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FCB6D172DF976930099AB52 /* ItemModel.swift */; };
 		5FCB6D3D2DF976930099AB52 /* ListModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FCB6D182DF976930099AB52 /* ListModel.swift */; };
@@ -130,6 +131,7 @@
 		5FE78AECCFD98A6F80E44FE4 /* ShareComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE7812A186093A9AEBA28C7 /* ShareComposerView.swift */; };
 		5FE720F1F4AC93DB00DD9B47 /* ShareComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE7812A186093A9AEBA28C7 /* ShareComposerView.swift */; };
 		5FE70ED5D53E6812E3FD1E23 /* ShareComposerTestHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE7A7B5CD6C0F7B2D490068 /* ShareComposerTestHost.swift */; };
+		5FE8A1000000000000000014 /* DemoProductPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE8A1000000000000000013 /* DemoProductPage.swift */; };
 		5FE791792501F538242DEFEE /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5FE7714C59ACE9AC11AF546F /* PrivacyInfo.xcprivacy */; };
 		5FE8A1000000000000000002 /* SharePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE8A1000000000000000001 /* SharePage.swift */; };
 		5FE8A1000000000000000003 /* SharePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE8A1000000000000000001 /* SharePage.swift */; };
@@ -252,6 +254,7 @@
 		5FCB6D172DF976930099AB52 /* ItemModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemModel.swift; sourceTree = "<group>"; };
 		5FCB6D182DF976930099AB52 /* ListModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListModel.swift; sourceTree = "<group>"; };
 		5FCB6D1A2DF976930099AB52 /* SampleData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleData.swift; sourceTree = "<group>"; };
+		5FE8A1000000000000000011 /* DemoData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoData.swift; sourceTree = "<group>"; };
 		5FCB6D1D2DF976930099AB52 /* GroupHeaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupHeaderView.swift; sourceTree = "<group>"; };
 		5FCB6D1F2DF976930099AB52 /* ItemRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemRowView.swift; sourceTree = "<group>"; };
 		5FCB6D202DF976930099AB52 /* ItemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemView.swift; sourceTree = "<group>"; };
@@ -270,6 +273,7 @@
 		5FE7095B89EB0AFAF1EC1049 /* ShareComposerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareComposerModel.swift; sourceTree = "<group>"; };
 		5FE7812A186093A9AEBA28C7 /* ShareComposerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareComposerView.swift; sourceTree = "<group>"; };
 		5FE7A7B5CD6C0F7B2D490068 /* ShareComposerTestHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareComposerTestHost.swift; sourceTree = "<group>"; };
+		5FE8A1000000000000000013 /* DemoProductPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoProductPage.swift; sourceTree = "<group>"; };
 		5FE7714C59ACE9AC11AF546F /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5FE8A1000000000000000001 /* SharePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePage.swift; sourceTree = "<group>"; };
 		5FE8A1000000000000000004 /* ShareImageLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareImageLoader.swift; sourceTree = "<group>"; };
@@ -396,6 +400,7 @@
 				5FCB6D182DF976930099AB52 /* ListModel.swift */,
 				5F68D3082E151EA7001A97B1 /* FavoriteColor.swift */,
 				5FCB6D1A2DF976930099AB52 /* SampleData.swift */,
+				5FE8A1000000000000000011 /* DemoData.swift */,
 				5FB1C0DE2EB5000100000002 /* SchemaV1.swift */,
 				5FB1C0DE2EB5000100000004 /* BudgetCalculator.swift */,
 				5FB1C0DE2EB5000100000006 /* PlannerOrdering.swift */,
@@ -462,6 +467,7 @@
 				5FBAC0DE2F25000100000011 /* LinkThumbnailTile.swift */,
 				5FE7812A186093A9AEBA28C7 /* ShareComposerView.swift */,
 				5FE7A7B5CD6C0F7B2D490068 /* ShareComposerTestHost.swift */,
+				5FE8A1000000000000000013 /* DemoProductPage.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -678,6 +684,7 @@
 				5FCB6D352DF976930099AB52 /* GroupModel.swift in Sources */,
 				5FCB6D362DF976930099AB52 /* ItemView.swift in Sources */,
 				5FCB6D382DF976930099AB52 /* SampleData.swift in Sources */,
+				5FE8A1000000000000000012 /* DemoData.swift in Sources */,
 				5FB1C0DE2EB5000100000003 /* SchemaV1.swift in Sources */,
 				5FB1C0DE2EB5000100000005 /* BudgetCalculator.swift in Sources */,
 				5FB1C0DE2EB5000100000007 /* PlannerOrdering.swift in Sources */,
@@ -755,6 +762,7 @@
 				5FE8A1000000000000000005 /* ShareImageLoader.swift in Sources */,
 				5FE78AECCFD98A6F80E44FE4 /* ShareComposerView.swift in Sources */,
 				5FE70ED5D53E6812E3FD1E23 /* ShareComposerTestHost.swift in Sources */,
+				5FE8A1000000000000000014 /* DemoProductPage.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

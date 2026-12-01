@@ -26,6 +26,10 @@ enum ShareComposerScenario: String {
     case bad
     /// The store can't be opened: "isn't available right now".
     case unavailable
+    /// App Store screenshot S3 (spec 13 §5.2), with `-UITestsDemoData`: Safari shares "Oak side
+    /// table" from `nordhome.shop` (picture, price in the list currency) over a made-up product
+    /// page; Kitchen Renovation → Furniture is preselected.
+    case demo
 
     var input: ShareInput {
         switch self {
@@ -40,6 +44,8 @@ enum ShareComposerScenario: String {
             ShareInput.from(urls: [URL(string: "https://www.ikea.com/us/en/p/kivik-sofa-s39405")!],
                             texts: ["KIVIK 3-seat sofa, Tresund light beige - IKEA"],
                             page: Self.safariPage)
+        case .demo:
+            DemoProduct.current.shareInput
         case .bad, .unavailable:
             ShareInput.from(urls: [URL(string: "mailto:shop@example.com")!], texts: [])
         }
@@ -70,13 +76,25 @@ struct ShareComposerTestHost: ViewModifier {
     @State private var screen: ShareScreen?
     @State private var isPresented = false
 
+    private var isDemo: Bool {
+        LaunchConfiguration.shareComposerScenario == ShareComposerScenario.demo.rawValue
+    }
+
     func body(content: Content) -> some View {
         content
+            // S3: the composer over a product page, drawn in place (`DemoProductPage`).
+            .overlay {
+                if isDemo, let screen {
+                    DemoProductPage(product: .current) {
+                        ShareRootView(screen: screen, onSave: {}, onCancel: {})
+                    }
+                }
+            }
             .onAppear {
                 guard screen == nil, let name = LaunchConfiguration.shareComposerScenario,
                       let scenario = ShareComposerScenario(rawValue: name) else { return }
                 screen = makeScreen(scenario)
-                isPresented = true
+                isPresented = !isDemo
             }
             .sheet(isPresented: $isPresented) {
                 if let screen {
@@ -89,13 +107,17 @@ struct ShareComposerTestHost: ViewModifier {
     private func makeScreen(_ scenario: ShareComposerScenario) -> ShareScreen {
         if scenario == .unavailable { return .unavailable }
         guard case .link(let payload) = scenario.input else { return .unsupported }
+        let shareDefaults = ShareDefaults(defaults: ShareComposerScenario.defaults)
+        if scenario == .demo {
+            shareDefaults.recordSave(listID: DemoData.renovationListID, groupID: DemoData.furnitureGroupID)
+        }
         return .compose(ShareComposerModel(
-            payload: payload, store: store, shareDefaults: ShareDefaults(defaults: ShareComposerScenario.defaults),
+            payload: payload, store: store, shareDefaults: shareDefaults,
             mainCurrencyCode: settings.mainCurrencyCode,
             titleFetcher: LinkFetcherKind.current.makeFetcher(),
             // Longer than the stub's 8 s `veryslow` host, so SE-02a can be checked unhurried;
             // the 5-second rule itself is a unit test (`ShareComposerTests.titleTimeout`).
             titleTimeout: .seconds(30),
-            imageLoader: StubShareImageLoader()))
+            imageLoader: scenario == .demo ? DemoShareImageLoader() : StubShareImageLoader()))
     }
 }
