@@ -62,15 +62,15 @@ struct ListTileView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: Radius.card))
         .overlay {
             if isSelected {
-                RoundedRectangle(cornerRadius: 16)
+                RoundedRectangle(cornerRadius: Radius.card)
                     // The open list's own color (M7.5), as on its screen.
                     .strokeBorder(list.color.ink, lineWidth: 2)
             }
         }
-        .contentShape(.rect(cornerRadius: 16))
+        .contentShape(.rect(cornerRadius: Radius.card))
     }
 
     /// Bar + percent bought (HM-19), or "Empty" / "3 items" without prices (HM-06).
