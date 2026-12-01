@@ -15,7 +15,6 @@ struct ListRowView: View {
 
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .body) private var badgeDiameter: CGFloat = 32
 
     var body: some View {
         let status = ListStatusText(list.summary, currencyCode: list.currencyCode, locale: locale)
@@ -24,7 +23,7 @@ struct ListRowView: View {
             // Large text: stack everything, so the name and the amount never share a line.
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 12) {
-                    ListIconBadge(list: list, diameter: badgeDiameter)
+                    HomeListIconBadge(list: list)
                     name
                 }
                 amount(status)
@@ -34,7 +33,7 @@ struct ListRowView: View {
         } else {
             // The amount shares the name's line, so the status lines get the full width.
             HStack(spacing: 12) {
-                ListIconBadge(list: list, diameter: badgeDiameter)
+                HomeListIconBadge(list: list)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline) {
                         name

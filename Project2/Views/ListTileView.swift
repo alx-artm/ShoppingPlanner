@@ -21,7 +21,6 @@ struct ListTileView: View {
     var isSelected = false
 
     @Environment(\.locale) private var locale
-    @ScaledMetric(relativeTo: .title2) private var badgeDiameter: CGFloat = 36
     /// Keeps the bottom line the same height for a progress bar or a caption.
     @ScaledMetric(relativeTo: .caption) private var footerHeight: CGFloat = 16
 
@@ -30,7 +29,7 @@ struct ListTileView: View {
 
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 8) {
-                ListIconBadge(list: list, diameter: badgeDiameter)
+                HomeListIconBadge(list: list)
                 Spacer(minLength: 0)
                 ToBuyText(status: status)
                     .font(.title2.bold())
