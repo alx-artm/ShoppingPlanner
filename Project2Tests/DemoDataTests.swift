@@ -78,6 +78,26 @@ struct DemoDataTests {
         #expect(!trip.isOverBudget)
     }
 
+    @Test("S5: the daypack has a picture link and a price under 1,000 euros in both languages")
+    func screenshotS5Item() throws {
+        let pictures = Dictionary(uniqueKeysWithValues: DemoData.Picture.allCases.map { ($0, Data([1])) })
+        for language in [DemoData.Language.en, .ru] {
+            let lists = try DemoData.populate(container.mainContext, language: language, pictures: pictures)
+            let linked = lists.trip.allItems.filter { !$0.urlString.isEmpty }
+            #expect(linked.count == 1)
+            #expect(linked.first?.linkImageData != nil)
+            #expect(linked.first?.price == 65)
+            #expect(lists.trip.currencyCode == "EUR")
+        }
+    }
+
+    @Test("List colours of the screenshots: no red or orange next to statuses (VP-03)")
+    func colors() throws {
+        let lists = try populate(.en)
+        #expect(lists.gifts.color == .green)
+        #expect(lists.renovation.color == .blue)
+    }
+
     @Test("Russian amounts are the English ones × 100: whole roubles")
     func roundRoubles() throws {
         let russian = try populate(.ru)

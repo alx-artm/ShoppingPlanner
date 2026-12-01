@@ -30,7 +30,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "Runtime: $RUNTIME"
+STATUS_TIME=$(python3 -c 'import datetime as d; print(d.datetime(2007, 1, 9, 9, 41).astimezone(d.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"))')
+echo "Runtime: $RUNTIME, status bar: $STATUS_TIME"
 for device type in ${(kv)DEVICES}; do
   udid=$(xcrun simctl create "Screenshots $device" "$type" "$RUNTIME")
   CREATED+=$udid
@@ -42,8 +43,11 @@ for device type in ${(kv)DEVICES}; do
   xcrun simctl shutdown "$udid"
   xcrun simctl boot "$udid"
   xcrun simctl bootstatus "$udid" -b >/dev/null
-  xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active \
-    --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+  # An ISO date (UTC with milliseconds, or simctl refuses it) also fixes the date the iPad
+  # shows next to the time: Tue Jan 9 (Apple's 9:41 tradition), 9:41 in this Mac's time zone,
+  # which the simulator uses. No operator name.
+  xcrun simctl status_bar "$udid" override --time "$STATUS_TIME" --operatorName '' --dataNetwork wifi \
+    --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
 
   echo "== $device ($udid)"
   xcodebuild test -project Project2.xcodeproj -scheme Project2 \

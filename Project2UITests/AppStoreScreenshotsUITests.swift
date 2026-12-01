@@ -45,16 +45,16 @@ final class AppStoreScreenshotsUITests: XCTestCase {
         let gifts: String
         let renovation: String
         let trip: String
-        let sofa: String
+        let daypack: String
         let earbuds: String
 
         static let english = Language(locale: "en-US", language: "en", region: "en_US",
                                       gifts: "Christmas Gifts", renovation: "Kitchen Renovation",
-                                      trip: "Trip to Lisbon", sofa: "Velvet sofa",
+                                      trip: "Trip to Lisbon", daypack: "Daypack",
                                       earbuds: "Wireless earbuds")
         static let russian = Language(locale: "ru", language: "ru", region: "ru_RU",
                                       gifts: "Подарки на Новый год", renovation: "Ремонт кухни",
-                                      trip: "Поездка в Лиссабон", sofa: "Бархатный диван",
+                                      trip: "Поездка в Лиссабон", daypack: "Городской рюкзак",
                                       earbuds: "Беспроводные наушники")
     }
 
@@ -74,22 +74,25 @@ final class AppStoreScreenshotsUITests: XCTestCase {
         var app = launch(language)
         let home = HomeScreen(app: app).waitUntilShown()
         home.card(language.trip).waitToAppear()
-        // Pull the list up a little, without momentum, so the Archive row clears the search field.
-        let start = app.collectionViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -110)),
-                    withVelocity: .slow, thenHoldForDuration: 0.5)
+        // Home as it opens, scrolled to the top: large title and the "Pinned" header (VP-02).
         snap(app, language, device, "S1")
 
         let gifts = home.open(card: language.gifts)
         gifts.summary.waitToAppear()
+        // Nothing of the list under the glass summary bar (VP-04).
+        scrollToEnd(app)
         snap(app, language, device, "S2")
         _ = gifts.goBack()
 
         let renovation = home.open(card: language.renovation)
         renovation.mustHaves.waitToAppear()
+        scrollToEnd(app)
         snap(app, language, device, "S4")
+        _ = renovation.goBack()
 
-        let item = renovation.openItem(language.sofa)
+        // S5: an item under 1,000 in euros in both languages, so the price field ("65.00",
+        // not grouped while editing) and the total ("€65") don't disagree.
+        let item = home.open(card: language.trip).openItem(language.daypack)
         // The sheet opens at half height: pull it up so the link's picture card shows.
         let grabber = item.nameField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -3))
         grabber.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
@@ -108,6 +111,7 @@ final class AppStoreScreenshotsUITests: XCTestCase {
         app = launch(language, dark: true)
         let trip = HomeScreen(app: app).waitUntilShown().open(card: language.trip)
         trip.purchaseBar.waitToAppear()
+        scrollToEnd(app)
         snap(app, language, device, "S6")
         app.terminate()
     }
@@ -118,6 +122,8 @@ final class AppStoreScreenshotsUITests: XCTestCase {
         var app = launch(language)
         let home = HomeScreen(app: app).waitUntilShown()
         home.open(card: language.renovation).mustHaves.waitToAppear()
+        // The detail column, to its end: nothing under the summary bar (VP-04).
+        scrollToEnd(app, x: 0.7)
         snap(app, language, device, "P1")
 
         let item = home.open(card: language.gifts).openItem(language.earbuds)
@@ -163,6 +169,19 @@ final class AppStoreScreenshotsUITests: XCTestCase {
         app.launchArguments = arguments
         app.launch()
         return app
+    }
+
+    /// Scrolls the list at `x` (normalized; the detail column on iPad) to its end, so only the
+    /// space after the last row is under the glass summary bar.
+    @MainActor
+    private func scrollToEnd(_ app: XCUIApplication, x: CGFloat = 0.5) {
+        for _ in 0..<3 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.75))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -600)),
+                        withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        // Let the scroll's momentum and bounce finish.
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.5))
     }
 
     /// Waits for animations and pictures to settle, then keeps the screen as an attachment.

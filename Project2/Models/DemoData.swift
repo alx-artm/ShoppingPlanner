@@ -49,6 +49,7 @@ enum DemoData {
         case cashmereScarf = "cashmere-scarf"
         case earbuds
         case buildingBlocks = "building-blocks"
+        case daypack
     }
 
     struct Lists {
@@ -150,7 +151,7 @@ enum DemoData {
         }
 
         // Christmas Gifts: 542 planned, 229 bought, 58 to spare.
-        let gifts = makeList(tr("Christmas Gifts", "Подарки на Новый год"), icon: "gift", color: .red,
+        let gifts = makeList(tr("Christmas Gifts", "Подарки на Новый год"), icon: "gift", color: .green,
                              pinned: true, sortIndex: 0, currency: localCurrency, budget: 600 * scale)
         addGroup(tr("Mom", "Мама"), to: gifts, sortIndex: 0, priceScale: scale, items: [
             Item(name: tr("Cashmere scarf", "Кашемировый шарф"), price: 95, bought: true,
@@ -179,7 +180,7 @@ enum DemoData {
 
         // Kitchen Renovation: 4,780 planned against 4,500 (280 over); must-haves 2,470.
         // "Oak side table" is not here: S3 adds it with the Share composer.
-        let renovation = makeList(tr("Kitchen Renovation", "Ремонт кухни"), icon: "paintbrush", color: .orange,
+        let renovation = makeList(tr("Kitchen Renovation", "Ремонт кухни"), icon: "paintbrush", color: .blue,
                                   pinned: true, sortIndex: 1, currency: localCurrency, budget: 4_500 * scale,
                                   id: renovationListID)
         addGroup(tr("Appliances", "Техника"), to: renovation, sortIndex: 0, priceScale: scale, items: [
@@ -220,7 +221,12 @@ enum DemoData {
             Item(name: tr("Apartment, 5 nights", "Апартаменты, 5 ночей"), price: 620, bought: true),
         ])
         addGroup(tr("Gear", "Снаряжение"), to: trip, sortIndex: 2, priceScale: 1, items: [
-            Item(name: tr("Daypack", "Городской рюкзак"), price: 65),
+            // S5 opens this item: in euros in both languages and under 1,000, so the price field
+            // ("65.00", no grouping while editing) and the total ("€65") don't look mismatched.
+            Item(name: tr("Daypack", "Городской рюкзак"), price: 65,
+                 link: Link(url: "https://trailgear.shop/p/city-daypack-20l",
+                            title: tr("City daypack, 20 L, olive", "Городской рюкзак, 20 л, оливковый"),
+                            picture: .daypack)),
             Item(name: tr("Travel adapter", "Переходник для розеток"), price: 15),
         ])
         addGroup(tr("Food", "Еда"), to: trip, sortIndex: 3, priceScale: 1, items: [
@@ -228,7 +234,7 @@ enum DemoData {
             Item(name: tr("Dinners", "Ужины"), price: 380),
         ])
 
-        let groceries = makeList(tr("Weekly Groceries", "Продукты на неделю"), icon: "cart", color: .green,
+        let groceries = makeList(tr("Weekly Groceries", "Продукты на неделю"), icon: "cart", color: .orange,
                                  pinned: false, sortIndex: 0, currency: localCurrency, budget: 120 * scale)
         addGroup(tr("This week", "На этой неделе"), to: groceries, sortIndex: 0, priceScale: scale, items: [
             Item(name: tr("Apples", "Яблоки"), price: cents(450), bought: true),
@@ -253,7 +259,7 @@ enum DemoData {
             Item(name: tr("Movers", "Грузчики"), price: 450),
         ])
 
-        let school = makeList(tr("Back to School", "Снова в школу"), icon: "backpack", color: .blue,
+        let school = makeList(tr("Back to School", "Снова в школу"), icon: "backpack", color: .magenta,
                               pinned: false, sortIndex: 2, currency: localCurrency, budget: 300 * scale)
         addGroup(tr("Stationery", "Канцелярия"), to: school, sortIndex: 0, priceScale: scale, items: [
             Item(name: tr("Backpack", "Рюкзак"), price: 60),
