@@ -46,16 +46,16 @@ final class SettingsUITests: XCTestCase {
         trip.addGroup(named: "Food")
         // Whole-number price: typing "12.5" into the decimal pad is flaky (see BUG-26).
         trip.addItem(named: "Cake", price: "12", quantity: 2, to: "Food")
-        trip.itemTotal("Cake").waitForLabel("€24.00")
-        trip.total.waitForLabel("€24.00")
-        trip.goBack().rowToBuy("Trip").waitForLabel("€24.00")
+        trip.itemTotal("Cake").waitForLabel("€24")
+        trip.total.waitForLabel("€24")
+        trip.goBack().rowToBuy("Trip").waitForLabel("€24")
 
         // SC-06: seed lists keep their own currency.
-        home.cardToBuy("Alex").waitForLabel("$340.00")
-        home.rowToBuy("Eva").waitForLabel("$180.00")
-        home.rowToBuy("Victoria").waitForLabel("€315.00")
+        home.cardToBuy("Alex").waitForLabel("$340")
+        home.rowToBuy("Eva").waitForLabel("$180")
+        home.rowToBuy("Victoria").waitForLabel("€315")
         let eva = home.open(row: "Eva")
-        eva.total.waitForLabel("$180.00")
+        eva.total.waitForLabel("$180")
     }
 
     /// Spec 07 "Layout": the General / iCloud / About rows exist; SC-03 search by symbol.

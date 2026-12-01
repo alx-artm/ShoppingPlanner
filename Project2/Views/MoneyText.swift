@@ -22,7 +22,7 @@ struct MoneyText: View {
     }
 
     var body: some View {
-        Text(amount, format: MoneyFormat.style(currencyCode: currencyCode, locale: locale))
+        Text(amount, format: MoneyFormat.displayStyle(for: amount, currencyCode: currencyCode, locale: locale))
             .monospacedDigit()
     }
 }

@@ -83,10 +83,10 @@ final class MainCurrencyStoreTests {
         #expect(reloaded.summary == summaryBefore)
         #expect(reloaded.summary.planned == dec("25.00"))
         #expect(MoneyFormat.string(reloaded.summary.planned, currencyCode: reloaded.currencyCode,
-                                   locale: Locale(identifier: "en_US")) == "€25.00")
+                                   locale: Locale(identifier: "en_US")) == "€25")
         #expect(home.currencyCode == "USD")
         #expect(MoneyFormat.string(home.summary.planned, currencyCode: home.currencyCode,
-                                   locale: Locale(identifier: "en_US")) == "$25.00")
+                                   locale: Locale(identifier: "en_US")) == "$25")
     }
 
     @Test("SC-05 an explicit currency (template / Share Extension) wins over the main currency")

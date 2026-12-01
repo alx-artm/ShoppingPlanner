@@ -118,7 +118,7 @@ struct MoneyInputFormat: ParseableFormatStyle {
     }
 
     func format(_ value: Decimal) -> String {
-        MoneyFormat.string(value, currencyCode: currencyCode, locale: locale)
+        MoneyFormat.fullString(value, currencyCode: currencyCode, locale: locale)
     }
 
     var parseStrategy: Strategy {

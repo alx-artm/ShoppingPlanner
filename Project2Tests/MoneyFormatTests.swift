@@ -93,9 +93,9 @@ struct MoneyFormatTests {
         Case(amount: "-12.3", currency: "USD", locale: "en_US", expected: "-$12.30"),
         Case(amount: "-12.3", currency: "EUR", locale: "ru_RU", expected: "-12,30 €"),
         Case(amount: "-12.3", currency: "EUR", locale: "de_DE", expected: "-12,30 €"),
-        Case(amount: "0", currency: "USD", locale: "en_US", expected: "$0.00"),
+        Case(amount: "0", currency: "USD", locale: "en_US", expected: "$0"),
         Case(amount: "0", currency: "JPY", locale: "en_US", expected: "¥0"),
-        Case(amount: "0", currency: "EUR", locale: "ru_RU", expected: "0,00 €"),
+        Case(amount: "0", currency: "EUR", locale: "ru_RU", expected: "0 €"),
         Case(amount: "1234567890123.45", currency: "USD", locale: "en_US", expected: "$1,234,567,890,123.45"),
         // 19 significant digits: more than a Double can hold exactly.
         Case(amount: "99999999999999999.99", currency: "EUR", locale: "de_DE",
@@ -122,12 +122,12 @@ struct MoneyFormatTests {
     func noDrift() {
         let total = (0..<1000).reduce(Decimal.zero) { acc, _ in acc + dec("0.01") }
         #expect(total == dec("10"))
-        #expect(MoneyFormat.string(total, currencyCode: "EUR", locale: Locale(identifier: "en_US")) == "€10.00")
+        #expect(MoneyFormat.string(total, currencyCode: "EUR", locale: Locale(identifier: "en_US")) == "€10")
     }
 
     // MARK: - API contract
 
-    @Test("SC-08 string(_:) and style(_:) produce the same text")
+    @Test("SC-08 string(_:) and style(_:) produce the same text for a non-whole amount")
     func stringMatchesStyle() {
         let locale = Locale(identifier: "de_DE")
         let amount = dec("98765.4321")
@@ -141,5 +141,71 @@ struct MoneyFormatTests {
         let usdInGermany = MoneyFormat.string(dec("1"), currencyCode: "USD", locale: Locale(identifier: "de_DE"))
         #expect(usdInGermany.contains("$"))
         #expect(!usdInGermany.contains("€"))
+    }
+
+    // MARK: - Whole amounts show no fraction digits (owner decision 2026-12-01)
+
+    static let wholeCases: [Case] = [
+        Case(amount: "85", currency: "USD", locale: "en_US", expected: "$85"),
+        Case(amount: "85.5", currency: "USD", locale: "en_US", expected: "$85.50"),
+        Case(amount: "85.00", currency: "USD", locale: "en_US", expected: "$85"),
+        Case(amount: "1800", currency: "EUR", locale: "en_US", expected: "€1,800"),
+        Case(amount: "1800.05", currency: "EUR", locale: "en_US", expected: "€1,800.05"),
+        Case(amount: "1800", currency: "EUR", locale: "ru_RU", expected: "1 800 €"),
+        Case(amount: "478000", currency: "RUB", locale: "ru_RU", expected: "478 000 ₽"),
+        Case(amount: "85.5", currency: "RUB", locale: "ru_RU", expected: "85,50 ₽"),
+        // ICU has no short symbol for BYN in ru_RU, so the code is shown.
+        Case(amount: "120", currency: "BYN", locale: "ru_RU", expected: "120 BYN"),
+        Case(amount: "120.4", currency: "BYN", locale: "ru_RU", expected: "120,40 BYN"),
+        Case(amount: "1234", currency: "JPY", locale: "en_US", expected: "¥1,234"),
+        Case(amount: "1234", currency: "JPY", locale: "ru_RU", expected: "1 234 ¥"),
+        Case(amount: "85", currency: "USD", locale: "ru_RU", expected: "85 $"),
+        Case(amount: "85.5", currency: "USD", locale: "ru_RU", expected: "85,50 $"),
+        // Negative (over budget) amounts follow the same rule.
+        Case(amount: "-15", currency: "EUR", locale: "en_US", expected: "-€15"),
+        Case(amount: "-15.2", currency: "EUR", locale: "en_US", expected: "-€15.20"),
+        Case(amount: "-15", currency: "RUB", locale: "ru_RU", expected: "-15 ₽"),
+        // "Whole" is decided after rounding to the minor unit.
+        Case(amount: "9.999", currency: "USD", locale: "en_US", expected: "$10"),
+        Case(amount: "9.995", currency: "USD", locale: "en_US", expected: "$10"),
+        Case(amount: "9.994", currency: "USD", locale: "en_US", expected: "$9.99"),
+        Case(amount: "-9.999", currency: "USD", locale: "en_US", expected: "-$10"),
+        Case(amount: "0.004", currency: "EUR", locale: "en_US", expected: "€0"),
+        Case(amount: "2.5", currency: "JPY", locale: "en_US", expected: "¥3"),
+        // A three-digit currency is whole only at .000.
+        Case(amount: "12", currency: "KWD", locale: "en_US", expected: "KWD 12"),
+        Case(amount: "12.5", currency: "KWD", locale: "en_US", expected: "KWD 12.500"),
+    ]
+
+    @Test("Whole amounts drop the fraction digits; others keep the currency's digits", arguments: wholeCases)
+    func wholeAmounts(_ c: Case) {
+        let text = MoneyFormat.string(dec(c.amount), currencyCode: c.currency, locale: Locale(identifier: c.locale))
+        #expect(text.plainSpaces == c.expected)
+    }
+
+    @Test("Editable fields keep the full form: fullString(85) is $85.00 / 85,00 ₽")
+    func fullStringKeepsDigits() {
+        #expect(MoneyFormat.fullString(dec("85"), currencyCode: "USD", locale: Locale(identifier: "en_US")) == "$85.00")
+        #expect(MoneyFormat.fullString(dec("85"), currencyCode: "RUB", locale: Locale(identifier: "ru_RU")).plainSpaces
+                == "85,00 ₽")
+        #expect(MoneyInputFormat(currencyCode: "USD", locale: Locale(identifier: "en_US")).format(dec("1500"))
+                == "$1,500.00")
+    }
+
+    @Test("isWhole rounds half away from zero at the minor unit first", arguments: [
+        ("85", 2, true), ("85.001", 2, true), ("84.995", 2, true), ("85.01", 2, false),
+        ("-85.004", 2, true), ("-85.005", 2, false), ("12.4", 0, true), ("0", 2, true),
+    ])
+    func isWhole(amount: String, digits: Int, expected: Bool) {
+        #expect(MoneyFormat.isWhole(dec(amount), fractionDigits: digits) == expected)
+    }
+
+    @Test("MoneyText's style and string(_:) agree for whole and fractional amounts")
+    func displayStyleMatchesString() {
+        let locale = Locale(identifier: "ru_RU")
+        for amount in [dec("478000"), dec("85.5"), dec("9.999")] {
+            #expect(amount.formatted(MoneyFormat.displayStyle(for: amount, currencyCode: "RUB", locale: locale))
+                    == MoneyFormat.string(amount, currencyCode: "RUB", locale: locale))
+        }
     }
 }

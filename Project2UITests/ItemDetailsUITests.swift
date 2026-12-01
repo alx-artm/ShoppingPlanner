@@ -28,7 +28,7 @@ final class ItemDetailsUITests: XCTestCase {
 
         eva.itemRow("Scooter").waitToAppear()
         XCTAssertFalse(eva.itemRow("Bike").exists)
-        eva.itemTotal("Scooter").waitForLabel("$40.00")
+        eva.itemTotal("Scooter").waitForLabel("$40")
     }
 
     /// ID-01 / ID-04: ✓ saves all fields at once; the total follows price × quantity live.
@@ -39,10 +39,10 @@ final class ItemDetailsUITests: XCTestCase {
         let editor = eva.openItem("Scooter")
         editor.replaceText(of: editor.priceField, with: "12.5")
         editor.incrementQuantity()
-        editor.total.waitForLabel(containing: "$25.00")
+        editor.total.waitForLabel(containing: "$25")
         editor.done()
 
-        eva.itemTotal("Scooter").waitForLabel("$25.00")
+        eva.itemTotal("Scooter").waitForLabel("$25")
     }
 
     /// BUG-30 / ID-03a: in en_US the "$" prefix belongs next to the amount. The price field used to
@@ -69,13 +69,13 @@ final class ItemDetailsUITests: XCTestCase {
     @MainActor
     func testGroupPickerMovesItem() {
         let eva = HomeScreen(app: Launch.app()).waitUntilShown().open(row: "Eva")
-        eva.groupTotal("Toys").waitForLabel("$95.00")
+        eva.groupTotal("Toys").waitForLabel("$95")
 
         let editor = eva.openItem("Scooter")
         editor.moveToGroup("Clothes")
         editor.done()
 
-        eva.groupTotal("Toys").waitForLabel("$55.00")
-        eva.groupTotal("Clothes").waitForLabel("$125.00")
+        eva.groupTotal("Toys").waitForLabel("$55")
+        eva.groupTotal("Clothes").waitForLabel("$125")
     }
 }

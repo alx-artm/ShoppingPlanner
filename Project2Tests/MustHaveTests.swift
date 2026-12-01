@@ -154,18 +154,18 @@ struct MustHaveTests {
         #expect(text("1000", marked: false, bundle: en) == nil)
 
         let fits = try #require(text("2000", bundle: en))
-        #expect(fits.amount == "Must-haves $1,090.00")
+        #expect(fits.amount == "Must-haves $1,090")
         #expect(fits.overBudget == nil && !fits.isOverBudget)
         #expect(try #require(text(nil, bundle: en)).overBudget == nil, "no budget: no tail")
 
         let over = try #require(text("1000", bundle: en))
-        #expect(over.overBudget == "$90.00 over budget")
+        #expect(over.overBudget == "$90 over budget")
         #expect(over.isOverBudget)
-        #expect(over.accessibilityLabel == "Must-haves $1,090.00, $90.00 over budget")
+        #expect(over.accessibilityLabel == "Must-haves $1,090, $90 over budget")
 
         let overRU = try #require(text("1000", locale: Self.ruRU, bundle: ru))
-        #expect(overRU.amount.plainSpaces == "Обязательные 1 090,00 $")
-        #expect(overRU.overBudget?.plainSpaces == "на 90,00 $ больше бюджета")
+        #expect(overRU.amount.plainSpaces == "Обязательные 1 090 $")
+        #expect(overRU.overBudget?.plainSpaces == "на 90 $ больше бюджета")
     }
 
     @Test("MH-09 the summary bar text has the line only while an item is marked")
@@ -212,13 +212,13 @@ struct MustHaveTests {
         Flat
 
         Bedroom
-        ☐ ★ Bed — 1 × $690.00 = $690.00
-        ☐ Lamp — 1 × $150.00 = $150.00
+        ☐ ★ Bed — 1 × $690 = $690
+        ☐ Lamp — 1 × $150 = $150
 
-        To buy: $840.00
-        Planned: $840.00
-        Must-haves: $690.00
-        Budget: $1,000.00
+        To buy: $840
+        Planned: $840
+        Must-haves: $690
+        Budget: $1,000
         """)
     }
 }

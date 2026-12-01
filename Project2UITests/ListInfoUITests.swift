@@ -164,7 +164,7 @@ final class ListInfoUITests: XCTestCase {
 
         home.rowToBuy("Victoria").waitForLabel(containing: "$")
         let victoria = home.open(row: "Victoria")
-        victoria.groupTotal("Vacation").waitForLabel("$145.00") // 60 + 55 + 30: the numbers stay
+        victoria.groupTotal("Vacation").waitForLabel("$145") // 60 + 55 + 30: the numbers stay
     }
 
     /// HM-14: "New List" in the empty state opens List Info.

@@ -30,7 +30,7 @@ struct CurrencyAffix: Equatable, Sendable {
 
     init(currencyCode: String, locale: Locale) {
         // The formatted 1 shows everything: "$1.00", "1,00 €", "¥1", "€ 1,00".
-        let sample = MoneyFormat.string(1, currencyCode: currencyCode, locale: locale)
+        let sample = MoneyFormat.fullString(1, currencyCode: currencyCode, locale: locale)
         let decimalSeparator = locale.decimalSeparator ?? "."
         var symbol = ""
         var digitsSeen = false

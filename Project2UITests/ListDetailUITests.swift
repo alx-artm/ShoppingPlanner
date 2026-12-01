@@ -29,7 +29,7 @@ final class ListDetailUITests: XCTestCase {
         alex.groupHeader("Vacation").tap()
         alex.itemRow("Sunglasses").waitToDisappear()
         alex.groupCount("Vacation").waitForLabel("(3)")
-        alex.groupTotal("Vacation").waitForLabel("$145.00")
+        alex.groupTotal("Vacation").waitForLabel("$145")
 
         // DM-10: the collapsed state survives leaving the list and coming back.
         let reopened = alex.goBack().open(card: "Alex")
@@ -49,7 +49,7 @@ final class ListDetailUITests: XCTestCase {
 
         alex.groupHeader("Beach").waitToAppear()
         XCTAssertFalse(alex.groupHeader("Vacation").exists)
-        alex.groupTotal("Beach").waitForLabel("$145.00")
+        alex.groupTotal("Beach").waitForLabel("$145")
     }
 
     /// LD-05: a group with items asks "Delete group and N items?" before deleting.
@@ -64,7 +64,7 @@ final class ListDetailUITests: XCTestCase {
         app.buttons["groupDelete.confirmButton"].firstMatch.waitAndTap()
 
         alex.groupHeader("Vacation").waitToDisappear()
-        alex.total.waitForLabel("$225.00")
+        alex.total.waitForLabel("$225")
     }
 
     /// LD-05: an empty group is deleted at once, without the "Delete group and N items?" question.
@@ -78,7 +78,7 @@ final class ListDetailUITests: XCTestCase {
 
         alex.groupHeader("Gifts").waitToDisappear()
         XCTAssertFalse(app.buttons["groupDelete.confirmButton"].exists, "no confirmation for an empty group")
-        alex.total.waitForLabel("$340.00")
+        alex.total.waitForLabel("$340")
     }
 
     // MARK: - Rows
@@ -100,16 +100,16 @@ final class ListDetailUITests: XCTestCase {
     @MainActor
     func testBoughtRowKeepsAmountsAndSaysBought() {
         let eva = HomeScreen(app: Launch.app()).waitUntilShown().open(row: "Eva")
-        eva.itemTotal("T-Shirt").waitForLabel("$40.00")
-        eva.itemDetail("T-Shirt").waitForLabel("2 × $20.00")
+        eva.itemTotal("T-Shirt").waitForLabel("$40")
+        eva.itemDetail("T-Shirt").waitForLabel("2 × $20")
         XCTAssertEqual(eva.itemRow("T-Shirt").value as? String ?? "", "")
 
         eva.reveal(eva.checkbox("T-Shirt")).tap()
         eva.checkbox("T-Shirt").waitForSelected(true)
         XCTAssertEqual(eva.checkbox("T-Shirt").value as? String, "Bought")
         XCTAssertEqual(eva.itemRow("T-Shirt").value as? String, "Bought")
-        eva.itemTotal("T-Shirt").waitForLabel("$40.00")
-        eva.itemDetail("T-Shirt").waitForLabel("2 × $20.00")
+        eva.itemTotal("T-Shirt").waitForLabel("$40")
+        eva.itemDetail("T-Shirt").waitForLabel("2 × $20")
 
         // A bought item moves to the end of its group (DM-15), maybe under the summary bar.
         eva.reveal(eva.checkbox("T-Shirt")).tap()
@@ -143,15 +143,15 @@ final class ListDetailUITests: XCTestCase {
     @MainActor
     func testSummaryBar() {
         let alex = HomeScreen(app: Launch.app()).waitUntilShown().open(card: "Alex")
-        alex.total.waitForLabel("$340.00")
-        alex.planned.waitForLabel("of $370.00")
+        alex.total.waitForLabel("$340")
+        alex.planned.waitForLabel("of $370")
         alex.progress.waitForLabel("8% bought")
-        alex.budget.waitForLabel("$130.00 to spare of $500.00")
+        alex.budget.waitForLabel("$130 to spare of $500")
         XCTAssertFalse(alex.unpriced.exists)
 
         // Updates right after a change (LD-10).
         alex.checkbox("Sunglasses").waitAndTap()
-        alex.total.waitForLabel("$280.00")
+        alex.total.waitForLabel("$280")
         alex.progress.waitForLabel("24% bought")
     }
 
@@ -211,13 +211,13 @@ final class ListDetailUITests: XCTestCase {
         let bar = alex.purchaseBar.waitToAppear()
         alex.progress.waitForLabel("8% bought")
         XCTAssertEqual(bar.label, "Purchase progress")
-        XCTAssertEqual(bar.value as? String, "8% bought, 1 of 6 items, $340.00 to buy")
+        XCTAssertEqual(bar.value as? String, "8% bought, 1 of 6 items, $340 to buy")
         XCTAssertGreaterThanOrEqual(bar.frame.height, 44, "LD-27: the tap area is the 44 pt row")
 
         // Checking an item off updates the same element (the segment moves to the bought side).
         alex.checkbox("Sunglasses").waitAndTap()
         alex.progress.waitForLabel("24% bought")
-        XCTAssertEqual(bar.value as? String, "24% bought, 2 of 6 items, $280.00 to buy")
+        XCTAssertEqual(bar.value as? String, "24% bought, 2 of 6 items, $280 to buy")
     }
 
     /// LD-27: a tap on a segment shows its item: the collapsed group opens, the row is
@@ -374,11 +374,11 @@ final class ListDetailUITests: XCTestCase {
         alex.swipeToDelete("Swimsuit")
         alex.undoButton.waitAndTap()
         alex.itemRow("Swimsuit").waitToAppear()
-        alex.total.waitForLabel("$340.00")
+        alex.total.waitForLabel("$340")
         alex.undoToast.waitToDisappear() // Undo closes the toast at once
         // The same item in the same place: price, group total, between its neighbours.
-        alex.itemTotal("Swimsuit").waitForLabel("$55.00")
-        alex.groupTotal("Vacation").waitForLabel("$145.00")
+        alex.itemTotal("Swimsuit").waitForLabel("$55")
+        alex.groupTotal("Vacation").waitForLabel("$145")
         let swimsuit = alex.itemRow("Swimsuit").frame.minY
         XCTAssertLessThan(alex.itemRow("Sunglasses").frame.minY, swimsuit)
         XCTAssertLessThan(swimsuit, alex.itemRow("Flip-flops").frame.minY)
@@ -392,7 +392,7 @@ final class ListDetailUITests: XCTestCase {
         alex.swipeToDelete("Swimsuit")
         alex.undoToast.waitToAppear()
         alex.itemRow("Swimsuit").waitToDisappear()
-        alex.total.waitForLabel("$285.00")
+        alex.total.waitForLabel("$285")
         alex.undoToast.waitToDisappear(timeout: 8)
         XCTAssertFalse(alex.itemRow("Swimsuit").exists)
     }
@@ -404,7 +404,7 @@ final class ListDetailUITests: XCTestCase {
 
         alex.swipeToToggle("Sunglasses")
         alex.checkbox("Sunglasses").waitForSelected(true)
-        alex.total.waitForLabel("$280.00")
+        alex.total.waitForLabel("$280")
     }
 
     /// LD-09: context menu Duplicate puts a copy right after the item.
@@ -414,7 +414,7 @@ final class ListDetailUITests: XCTestCase {
 
         alex.contextMenu("Sunglasses", "duplicate")
 
-        alex.groupTotal("Vacation").waitForLabel("$205.00")
+        alex.groupTotal("Vacation").waitForLabel("$205")
         XCTAssertEqual(alex.app.buttons.matching(identifier: "item.row.Sunglasses").count, 2)
     }
 
@@ -427,8 +427,8 @@ final class ListDetailUITests: XCTestCase {
         alex.contextMenu("Sunglasses", "move")
         app.buttons["Birthday"].firstMatch.waitAndTap()
 
-        alex.groupTotal("Vacation").waitForLabel("$85.00")
-        alex.groupTotal("Birthday").waitForLabel("$285.00")
+        alex.groupTotal("Vacation").waitForLabel("$85")
+        alex.groupTotal("Birthday").waitForLabel("$285")
     }
 
     /// LD-09: context menu Delete also offers Undo.
@@ -476,7 +476,7 @@ final class ListDetailUITests: XCTestCase {
     // MARK: - Must-have (spec 11)
 
     /// MH-03 / MH-06 / MH-09: the leading swipe's second action marks a must-have: the ★ shows,
-    /// the order stays, the summary bar gets "Must-haves $60.00". "Unmark" takes it all back.
+    /// the order stays, the summary bar gets "Must-haves $60". "Unmark" takes it all back.
     @MainActor
     func testSwipeMarksMustHaveAndShowsSummaryLine() {
         let alex = HomeScreen(app: Launch.app()).waitUntilShown().open(card: "Alex")
@@ -487,7 +487,7 @@ final class ListDetailUITests: XCTestCase {
 
         alex.swipeToToggle("Swimsuit", action: "mustHave")
         alex.mustHaveMarker("Swimsuit").waitToAppear()
-        alex.mustHaves.waitForLabel("Must-haves $55.00")
+        alex.mustHaves.waitForLabel("Must-haves $55")
         XCTAssertEqual(order(), before, "no auto-sort")
         XCTAssertFalse(alex.checkbox("Swimsuit").isSelected, "a full swipe would be Bought; this isn't")
         XCTAssertEqual(alex.itemRow("Swimsuit").value as? String, "Must-have")
@@ -505,7 +505,7 @@ final class ListDetailUITests: XCTestCase {
 
         alex.contextMenu("Sunglasses", "mustHave")
         alex.mustHaveMarker("Sunglasses").waitToAppear()
-        alex.mustHaves.waitForLabel("Must-haves $60.00")
+        alex.mustHaves.waitForLabel("Must-haves $60")
 
         let toggle = alex.openContextMenu("Sunglasses", showing: "mustHave")
         XCTAssertTrue(toggle.isSelected || (toggle.value as? String) == "1", "shown switched on")

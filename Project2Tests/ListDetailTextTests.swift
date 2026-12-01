@@ -22,10 +22,10 @@ struct ListDetailTextTests {
     @Test("Row detail: 'qty × unit price' only when qty > 1 and priced; then the first note line",
           arguments: [
             (1, "55", "", nil),
-            (2, "55", "", "2 × $55.00"),
+            (2, "55", "", "2 × $55"),
             (2, nil, "", nil),
             (1, "55", "grey, 2 m", "grey, 2 m"),
-            (3, "10", "\n  first  \nsecond", "3 × $10.00 · first"),
+            (3, "10", "\n  first  \nsecond", "3 × $10 · first"),
             (1, nil, "   \n ", nil),
           ] as [(Int, String?, String, String?)])
     func rowDetail(quantity: Int, price: String?, notes: String, expected: String?) {
@@ -44,8 +44,8 @@ struct ListDetailTextTests {
     @Test("LD-08 the row amount is '—' without a price, never 0")
     func rowTotal() {
         #expect(ItemRowText.total(nil, currencyCode: "USD", locale: Self.enUS) == "—")
-        #expect(ItemRowText.total(0, currencyCode: "USD", locale: Self.enUS) == "$0.00")
-        #expect(ItemRowText.total(dec("110"), currencyCode: "USD", locale: Self.enUS) == "$110.00")
+        #expect(ItemRowText.total(0, currencyCode: "USD", locale: Self.enUS) == "$0")
+        #expect(ItemRowText.total(dec("110"), currencyCode: "USD", locale: Self.enUS) == "$110")
     }
 
     // MARK: - Group header
@@ -53,7 +53,7 @@ struct ListDetailTextTests {
     @Test("LD-04 the header shows the group's planned total, bought items included; '—' without prices")
     func groupAmount() {
         let summary = ListStatusTextTests.summary(["60", "55", "30✓"])
-        #expect(GroupHeaderText.amount(summary, currencyCode: "USD", locale: Self.enUS) == "$145.00")
+        #expect(GroupHeaderText.amount(summary, currencyCode: "USD", locale: Self.enUS) == "$145")
         #expect(GroupHeaderText.amount(ListStatusTextTests.summary(["-"]), currencyCode: "USD",
                                        locale: Self.enUS) == "—")
         #expect(GroupHeaderText.amount(ListStatusTextTests.summary([]), currencyCode: "USD",
@@ -68,16 +68,16 @@ struct ListDetailTextTests {
                                                summary: ListStatusTextTests.summary(lines, currency: "USD"),
                                                currencyCode: "USD", locale: locale, bundle: bundle)
         }
-        #expect(label(["60", "55", "30✓"], bundle: en) == "Vacation, 3 items, $145.00")
-        #expect(label(["60"], bundle: en) == "Vacation, 1 item, $60.00")
+        #expect(label(["60", "55", "30✓"], bundle: en) == "Vacation, 3 items, $145")
+        #expect(label(["60"], bundle: en) == "Vacation, 1 item, $60")
         #expect(label([], bundle: en) == "Vacation, 0 items, No price")
         #expect(label(["-"], bundle: en) == "Vacation, 1 item, No price")
 
         let ru = try ListStatusTextTests.languageBundle("ru")
-        #expect(label(["1"], locale: Self.ruRU, bundle: ru).plainSpaces == "Vacation, 1 товар, 1,00 $")
-        #expect(label(["1", "2", "3"], locale: Self.ruRU, bundle: ru).plainSpaces == "Vacation, 3 товара, 6,00 $")
+        #expect(label(["1"], locale: Self.ruRU, bundle: ru).plainSpaces == "Vacation, 1 товар, 1 $")
+        #expect(label(["1", "2", "3"], locale: Self.ruRU, bundle: ru).plainSpaces == "Vacation, 3 товара, 6 $")
         #expect(label(Array(repeating: "1", count: 5), locale: Self.ruRU, bundle: ru).plainSpaces
-                == "Vacation, 5 товаров, 5,00 $")
+                == "Vacation, 5 товаров, 5 $")
         #expect(label(["-"], locale: Self.ruRU, bundle: ru) == "Vacation, 1 товар, Без цены")
     }
 
@@ -108,16 +108,16 @@ struct ListDetailTextTests {
                         currencyCode: currency, locale: locale)
     }
 
-    @Test("LD-10 the seed list Alex: to buy $340.00 of $370.00, 8% bought", .englishUI)
+    @Test("LD-10 the seed list Alex: to buy $340 of $370, 8% bought", .englishUI)
     func alex() {
         let bar = Self.bar(ListStatusTextTests.alexLines, budget: "500")
         #expect(bar.isVisible)
-        #expect(bar.toBuy == "$340.00")
-        #expect(bar.ofPlanned == "of $370.00")
+        #expect(bar.toBuy == "$340")
+        #expect(bar.ofPlanned == "of $370")
         #expect(bar.progress == "8% bought")
         #expect(bar.unpriced == nil)
-        #expect(bar.compact == "To buy $340.00 · 8%")
-        #expect(bar.status.budgetFull == "$130.00 to spare of $500.00")
+        #expect(bar.compact == "To buy $340 · 8%")
+        #expect(bar.status.budgetFull == "$130 to spare of $500")
     }
 
     @Test("LD-11 hidden without items")
@@ -136,7 +136,7 @@ struct ListDetailTextTests {
     func budgetLine() {
         #expect(Self.bar(["10"]).status.budgetFull == "No budget")
         let over = Self.bar(ListStatusTextTests.victoriaLines, budget: "300", currency: "EUR")
-        #expect(over.status.budgetFull == "plan €15.00 over budget")
+        #expect(over.status.budgetFull == "plan €15 over budget")
         #expect(over.status.isOverBudget)
     }
 

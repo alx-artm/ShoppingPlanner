@@ -41,11 +41,11 @@ final class PlannerUITests: XCTestCase {
 
         // Detail: group headers show planned (145 + 225 = 370), the summary bar what is left (LD-04, LD-10).
         let alex = home.open(card: "Alex")
-        alex.total.waitForLabel("$340.00")
-        alex.planned.waitForLabel("of $370.00")
-        alex.groupTotal("Vacation").waitForLabel("$145.00")
-        alex.groupTotal("Birthday").waitForLabel("$225.00")
-        alex.itemTotal("BBQ food").waitForLabel("$110.00") // 55 × 2
+        alex.total.waitForLabel("$340")
+        alex.planned.waitForLabel("of $370")
+        alex.groupTotal("Vacation").waitForLabel("$145")
+        alex.groupTotal("Birthday").waitForLabel("$225")
+        alex.itemTotal("BBQ food").waitForLabel("$110") // 55 × 2
         alex.checkbox("Flip-flops").waitForSelected(true)
     }
 
@@ -63,10 +63,10 @@ final class PlannerUITests: XCTestCase {
         // Decimal prices: testDecimalPriceWith… (BUG-26).
         party.addItem(named: "Cake", price: "12", quantity: 2, to: "Food")
 
-        party.itemTotal("Cake").waitForLabel("$24.00")
-        party.groupTotal("Food").waitForLabel("$24.00")
-        party.total.waitForLabel("$24.00")
-        party.itemDetail("Cake").waitForLabel("2 × $12.00")
+        party.itemTotal("Cake").waitForLabel("$24")
+        party.groupTotal("Food").waitForLabel("$24")
+        party.total.waitForLabel("$24")
+        party.itemDetail("Cake").waitForLabel("2 × $12")
 
         party.goBack().row("Party").waitForLabel(containing: "24")
     }
@@ -89,8 +89,8 @@ final class PlannerUITests: XCTestCase {
 
         eva.addItem(named: "Cake", price: price, quantity: 2, to: "Toys")
 
-        // 12.5 × 2, formatted like the app does for this region ("$25.00", "25,00 $").
-        let expected = Decimal(25).formatted(.currency(code: "USD").locale(Locale(identifier: region)))
+        // 12.5 × 2 = 25, a whole amount: formatted like the app does for this region ("$25", "25 $").
+        let expected = Decimal(25).formatted(.currency(code: "USD").precision(.fractionLength(0)).locale(Locale(identifier: region)))
         eva.itemTotal("Cake").waitForLabel(expected, file: file, line: line)
     }
 
@@ -99,16 +99,16 @@ final class PlannerUITests: XCTestCase {
     @MainActor
     func testCompletingAnItemUpdatesTotals() {
         let alex = HomeScreen(app: Launch.app()).waitUntilShown().open(card: "Alex")
-        alex.total.waitForLabel("$340.00")
+        alex.total.waitForLabel("$340")
 
         alex.checkbox("Sunglasses").waitAndTap()
         alex.checkbox("Sunglasses").waitForSelected(true)
-        alex.total.waitForLabel("$280.00")
-        alex.groupTotal("Vacation").waitForLabel("$145.00") // planned doesn't change (LD-04)
+        alex.total.waitForLabel("$280")
+        alex.groupTotal("Vacation").waitForLabel("$145") // planned doesn't change (LD-04)
 
         alex.checkbox("Sunglasses").tap()
         alex.checkbox("Sunglasses").waitForSelected(false)
-        alex.total.waitForLabel("$340.00")
+        alex.total.waitForLabel("$340")
     }
 
     // MARK: - Delete (DM-08, DM-18, BUG-01, BUG-04)
@@ -121,8 +121,8 @@ final class PlannerUITests: XCTestCase {
         alex.openItem("Swimsuit").delete()
 
         alex.itemRow("Swimsuit").waitToDisappear()
-        alex.total.waitForLabel("$285.00")
-        alex.groupTotal("Vacation").waitForLabel("$90.00")
+        alex.total.waitForLabel("$285")
+        alex.groupTotal("Vacation").waitForLabel("$90")
         XCTAssertEqual(app.state, .runningForeground, "no crash after deleting the open item (BUG-04)")
     }
 
@@ -138,7 +138,7 @@ final class PlannerUITests: XCTestCase {
 
         alex.itemRow("Swimsuit").waitToDisappear()
         XCTAssertTrue(alex.itemRow("Sunglasses").exists)
-        alex.total.waitForLabel("$285.00")
+        alex.total.waitForLabel("$285")
 
         alex.toggleShowCompleted()
         alex.itemRow("Flip-flops").waitToAppear() // the hidden completed item survived
@@ -152,13 +152,13 @@ final class PlannerUITests: XCTestCase {
 
         alex.groupHeader("Vacation").waitToDisappear()
         alex.itemRow("Sunglasses").waitToDisappear()
-        alex.total.waitForLabel("$225.00")
+        alex.total.waitForLabel("$225")
 
         // Leave and come back: the list opens fine and the group is still gone.
         let reopened = alex.goBack().open(card: "Alex")
         reopened.groupHeader("Birthday").waitToAppear()
         XCTAssertFalse(reopened.groupHeader("Vacation").exists)
-        reopened.total.waitForLabel("$225.00")
+        reopened.total.waitForLabel("$225")
     }
 
     /// DM-18: deleting the open list first leaves the screen, then deletes; no crash.

@@ -46,17 +46,17 @@ struct ListShareTextTests {
         Trip
 
         Food
-        ☐ Bread — 2 × $1.50 = $3.00
+        ☐ Bread — 2 × $1.50 = $3
         ☐ Jacket — 1
-        ☑ Milk — 1 × $2.00 = $2.00
+        ☑ Milk — 1 × $2 = $2
 
         Gear
-        ☐ Tent — 1 × €100.00 = —
-        ☐ Map — 1 × €10.00 = $11.00
+        ☐ Tent — 1 × €100 = —
+        ☐ Map — 1 × €10 = $11
 
-        To buy: $14.00
-        Planned: $16.00
-        Budget: $50.00
+        To buy: $14
+        Planned: $16
+        Budget: $50
         """)
     }
 
@@ -74,9 +74,9 @@ struct ListShareTextTests {
     @Test("HM-12 item lines use the given locale (language-independent part)")
     func itemLinesInRussianLocale() {
         let text = ListShareText.make(for: makeTrip(), locale: Locale(identifier: "ru_RU")).plainSpaces
-        #expect(text.contains("☐ Bread — 2 × 1,50 $ = 3,00 $"))
-        #expect(text.contains("☑ Milk — 1 × 2,00 $ = 2,00 $"))
-        #expect(text.contains("☐ Map — 1 × 10,00 € = 11,00 $"))
+        #expect(text.contains("☐ Bread — 2 × 1,50 $ = 3 $"))
+        #expect(text.contains("☑ Milk — 1 × 2 $ = 2 $"))
+        #expect(text.contains("☐ Map — 1 × 10 € = 11 $"))
     }
 
     @Test("HM-12 a list without groups has only the name and zero totals, no budget line", .englishUI)
@@ -85,8 +85,8 @@ struct ListShareTextTests {
         #expect(ListShareText.make(for: list, locale: Self.enUS) == """
         Empty
 
-        To buy: $0.00
-        Planned: $0.00
+        To buy: $0
+        Planned: $0
         """)
     }
 
