@@ -244,7 +244,7 @@ private struct ShareLinkCard: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: LinkCardMetrics.tileCornerRadius, style: .continuous)
             shape
                 .fill(Color(.quaternaryLabel))
                 .overlay {
@@ -261,7 +261,7 @@ private struct ShareLinkCard: View {
                 .clipShape(shape)
                 // Product photos are usually on white: the outline keeps their edge (A.1 p.6).
                 .overlay { shape.strokeBorder(Color(.separator), lineWidth: 0.5) }
-                .frame(width: 64, height: 64)
+                .frame(width: LinkCardMetrics.tileSide, height: LinkCardMetrics.tileSide)
             VStack(alignment: .leading, spacing: 2) {
                 // Without a page title yet, the host alone (not twice).
                 Text(verbatim: title ?? host)
