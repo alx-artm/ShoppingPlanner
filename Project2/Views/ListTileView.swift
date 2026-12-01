@@ -42,6 +42,9 @@ struct ListTileView: View {
                 .font(.headline)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
+                // VP-01: the name takes the height it needs (up to two lines), so a long name
+                // makes the grid row taller instead of being cut to one line ("Подарки на Новы…").
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             // A one-line name leaves the space above the budget, so the budget
