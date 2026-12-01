@@ -263,17 +263,17 @@ struct PurchaseBarLayoutTests {
             .map { BudgetLine(price: $0.lineTotal, isComplete: $0.isComplete) }
         let summary = BudgetCalculator.summary(of: lines, listCurrencyCode: "EUR")
         let text = PurchaseBarText.summary(summary, currencyCode: "EUR", locale: Locale(identifier: "en_US"))
-        #expect(text == "11% bought, 1 of 3 items, €450.00 to buy")
+        #expect(text == "11% bought, 1 of 3 items, €450 to buy")
         #expect(PurchaseBarText.label == "Purchase progress")
     }
 
-    @Test("LD-28 one segment: 'Sofa, €450.00, bought' / 'not bought'", .englishUI)
+    @Test("LD-28 one segment: 'Sofa, €450, bought' / 'not bought'", .englishUI)
     func voiceOverItem() {
         let enUS = Locale(identifier: "en_US")
         #expect(PurchaseBarText.item(name: "Sofa", lineTotal: 450, isComplete: true, currencyCode: "EUR",
-                                     locale: enUS) == "Sofa, €450.00, bought")
+                                     locale: enUS) == "Sofa, €450, bought")
         #expect(PurchaseBarText.item(name: "Lamp", lineTotal: 60, isComplete: false, currencyCode: "EUR",
-                                     locale: enUS) == "Lamp, €60.00, not bought")
+                                     locale: enUS) == "Lamp, €60, not bought")
     }
 
     // MARK: - LD-29 colors

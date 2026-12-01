@@ -119,10 +119,10 @@ final class InlineAddUITests: XCTestCase {
         eva.app.typeNumber("12.5", into: eva.focusedInlineField("inline.priceField"))
         eva.tapAccessory("quantity")
         eva.app.buttons["inline.quantityStepper-Increment"].waitAndTap()
-        eva.app.staticTexts["inline.total"].waitForLabel("= $25.00")
+        eva.app.staticTexts["inline.total"].waitForLabel("= $25")
         eva.inlineDone()
 
-        eva.itemTotal("Kite").waitForLabel("$25.00")
+        eva.itemTotal("Kite").waitForLabel("$25")
         eva.itemDetail("Kite").waitForLabel("2 × $12.50")
     }
 
@@ -134,7 +134,7 @@ final class InlineAddUITests: XCTestCase {
 
         eva.addItem(named: "Kite", price: "7", to: "Toys")
 
-        eva.itemTotal("Kite").waitForLabel("$7.00")
+        eva.itemTotal("Kite").waitForLabel("$7")
     }
 
     /// LD-15 / LP-08: [Link] opens a URL field in the row; the saved item shows the host chip
@@ -175,7 +175,7 @@ final class InlineAddUITests: XCTestCase {
         XCTAssertEqual(name.value as? String, "Kite", "the digits didn't go into the name")
         eva.inlineDone()
 
-        eva.itemTotal("Kite").waitForLabel("$7.00")
+        eva.itemTotal("Kite").waitForLabel("$7")
     }
 
     /// LD-15: the same for [Link]: a late link field still gets the keyboard.

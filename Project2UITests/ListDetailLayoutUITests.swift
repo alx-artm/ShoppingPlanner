@@ -106,7 +106,7 @@ final class ListDetailLayoutUITests: XCTestCase {
 
     // MARK: - LD-31 header
 
-    /// LD-31: a ≥ 44 pt header button, read as "Vacation, 3 items, $145.00" with value
+    /// LD-31: a ≥ 44 pt header button, read as "Vacation, 3 items, $145" with value
     /// Expanded / Collapsed; singular "1 item" and "No price" without prices.
     @MainActor
     func testHeaderAccessibilityLabelAndValue() {
@@ -118,14 +118,14 @@ final class ListDetailLayoutUITests: XCTestCase {
         alex.addItem(named: "Milk", to: "Groceries")
 
         let vacation = scrollBack(to: alex.groupHeader("Vacation"), in: app)
-        XCTAssertEqual(vacation.label, "Vacation, 3 items, $145.00")
+        XCTAssertEqual(vacation.label, "Vacation, 3 items, $145")
         XCTAssertEqual(vacation.value as? String, "Expanded")
         XCTAssertGreaterThanOrEqual(vacation.frame.height, 44)
 
         vacation.tap()
         alex.groupCount("Vacation").waitToAppear()
         XCTAssertEqual(vacation.value as? String, "Collapsed")
-        XCTAssertEqual(vacation.label, "Vacation, 3 items, $145.00", "no '(3)' in the label")
+        XCTAssertEqual(vacation.label, "Vacation, 3 items, $145", "no '(3)' in the label")
 
         let groceries = alex.groupHeader("Groceries")
         scrollUntilVisible(groceries, in: alex)

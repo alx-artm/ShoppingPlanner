@@ -66,15 +66,15 @@ struct ListDetailFlowTests {
     func headerIsPlannedNotToBuy() throws {
         let f = try StoreFixture()
         let k = Kitchen(f)
-        #expect(Self.header(k.kitchen) == "$570.00")
-        #expect(Self.bar(k.list).toBuy == "$465.00")
+        #expect(Self.header(k.kitchen) == "$570")
+        #expect(Self.bar(k.list).toBuy == "$465")
 
         f.store.toggleComplete(k.sofa)
-        #expect(Self.header(k.kitchen) == "$570.00", "planned includes bought items")
-        #expect(Self.bar(k.list).toBuy == "$15.00")
+        #expect(Self.header(k.kitchen) == "$570", "planned includes bought items")
+        #expect(Self.bar(k.list).toBuy == "$15")
 
         f.store.toggleComplete(k.sofa)
-        #expect(Self.bar(k.list).toBuy == "$465.00", "unchecking gives the amount back")
+        #expect(Self.bar(k.list).toBuy == "$465", "unchecking gives the amount back")
     }
 
     @Test("LD-04 a price or quantity change shows in the header and the summary right away")
@@ -87,9 +87,9 @@ struct ListDetailFlowTests {
         draft.quantity = 2
         f.store.updateItem(k.sofa, with: draft)
 
-        #expect(Self.header(k.kitchen) == "$921.00")      // 801 + 120
-        #expect(Self.bar(k.list).toBuy == "$816.00")      // 801 + 15
-        #expect(Self.bar(k.list).ofPlanned == "of $936.00")
+        #expect(Self.header(k.kitchen) == "$921")      // 801 + 120
+        #expect(Self.bar(k.list).toBuy == "$816")      // 801 + 15
+        #expect(Self.bar(k.list).ofPlanned == "of $936")
     }
 
     @Test("LD-04 the header shows '—' for a group with only unpriced items, and for an empty group")
@@ -100,7 +100,7 @@ struct ListDetailFlowTests {
         f.addItem("Rug", to: group)
         #expect(Self.header(group) == "—")
         f.addItem("Free sample", to: group, price: 0)
-        #expect(Self.header(group) == "$0.00", "a price of 0 is a price")
+        #expect(Self.header(group) == "$0", "a price of 0 is a price")
     }
 
     // MARK: - Summary bar (LD-10, LD-11, LD-11a)
@@ -113,11 +113,11 @@ struct ListDetailFlowTests {
         let bar = Self.bar(k.list)
 
         #expect(bar.isVisible)
-        #expect(bar.toBuy == "$465.00")
-        #expect(bar.ofPlanned == "of $585.00")
+        #expect(bar.toBuy == "$465")
+        #expect(bar.ofPlanned == "of $585")
         #expect(bar.progress == "20% bought")       // 120 / 585 = 20.5 % → rounded down
         #expect(bar.unpriced == "+1 without price")
-        #expect(bar.compact == "To buy $465.00 · 20%")
+        #expect(bar.compact == "To buy $465 · 20%")
         #expect(abs(bar.barFraction - 0.2) < 0.0001, "bar and percent agree")
     }
 
@@ -154,8 +154,8 @@ struct ListDetailFlowTests {
 
     @Test("LD-11a budget line: to spare, exactly on budget (not red), one cent over (red)", .englishUI,
           arguments: [
-            ("600", "$15.00 to spare of $600.00", false),
-            ("585", "$0.00 to spare of $585.00", false),
+            ("600", "$15 to spare of $600", false),
+            ("585", "$0 to spare of $585", false),
             ("584.99", "plan $0.01 over budget", true),
           ] as [(String, String, Bool)])
     func budgetLine(budget: String, expected: String, over: Bool) throws {
@@ -171,14 +171,14 @@ struct ListDetailFlowTests {
     func budgetIgnoresBought() throws {
         let f = try StoreFixture()
         let k = Kitchen(f, budget: dec("500"))
-        #expect(Self.bar(k.list).status.budgetFull == "plan $85.00 over budget")
+        #expect(Self.bar(k.list).status.budgetFull == "plan $85 over budget")
         f.store.toggleComplete(k.sofa)
         f.store.toggleComplete(k.towel)
-        #expect(Self.bar(k.list).status.budgetFull == "plan $85.00 over budget")
+        #expect(Self.bar(k.list).status.budgetFull == "plan $85 over budget")
         #expect(Self.bar(k.list).progress == "100% bought", "all the money is bought, unpriced Rug is left")
         f.store.toggleComplete(k.rug)
         #expect(Self.bar(k.list).progress == "All bought")
-        #expect(Self.bar(k.list).status.budgetFull == "plan $85.00 over budget")
+        #expect(Self.bar(k.list).status.budgetFull == "plan $85 over budget")
     }
 
     @Test("LD-11a deleting an item can bring the list back under budget", .englishUI)
@@ -189,7 +189,7 @@ struct ListDetailFlowTests {
 
         f.store.deleteItem(k.lamp)
         #expect(!Self.bar(k.list).status.isOverBudget)
-        #expect(Self.bar(k.list).status.budgetFull == "$35.00 to spare of $500.00")
+        #expect(Self.bar(k.list).status.budgetFull == "$35 to spare of $500")
     }
 
     @Test("Summary bar amounts in ru_RU + EUR use a decimal comma and the € suffix")
@@ -244,8 +244,8 @@ struct ListDetailFlowTests {
 
         f.store.moveItem(k.sofa, to: k.bath)
 
-        #expect(Self.header(k.kitchen) == "$120.00")
-        #expect(Self.header(k.bath) == "$465.00")
+        #expect(Self.header(k.kitchen) == "$120")
+        #expect(Self.header(k.bath) == "$465")
         #expect(k.list.summary == before)
         #expect(k.bath.sortedItems.map(\.name) == ["Towel", "Sofa"])
     }
@@ -282,7 +282,7 @@ struct ListDetailFlowTests {
 
         f.store.deleteItem(b)
         #expect(group.sortedItems.map(\.name) == ["A", "C"])
-        #expect(Self.header(group) == "$3.00")
+        #expect(Self.header(group) == "$3")
 
         let restored = try #require(f.store.restoreItem(snapshot, in: list))
         #expect(group.sortedItems.map(\.name) == ["A", "B", "C"])

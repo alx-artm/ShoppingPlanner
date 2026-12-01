@@ -132,15 +132,15 @@ struct ListCurrencyChangeTests {
         let item = f.addItem("Lamp", to: group, quantity: 2, price: dec("1234.5"))
         let enUS = Locale(identifier: "en_US")
 
-        #expect(MoneyFormat.string(list.summary.planned, currencyCode: list.currencyCode, locale: enUS) == "$2,469.00")
+        #expect(MoneyFormat.string(list.summary.planned, currencyCode: list.currencyCode, locale: enUS) == "$2,469")
 
         f.store.setCurrency("EUR", for: list)
 
         // Rows, group headers and item details read the list's code through these.
         #expect(item.listCurrencyCode == "EUR")
         #expect(group.listCurrencyCode == "EUR")
-        #expect(MoneyFormat.string(list.summary.planned, currencyCode: list.currencyCode, locale: enUS) == "€2,469.00")
-        #expect(ItemRowText.total(item.lineTotal, currencyCode: item.listCurrencyCode, locale: enUS) == "€2,469.00")
+        #expect(MoneyFormat.string(list.summary.planned, currencyCode: list.currencyCode, locale: enUS) == "€2,469")
+        #expect(ItemRowText.total(item.lineTotal, currencyCode: item.listCurrencyCode, locale: enUS) == "€2,469")
 
         // SC-09: the fraction digits follow the new currency too.
         f.store.setCurrency("JPY", for: list)

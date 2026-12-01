@@ -373,8 +373,8 @@ final class ShareSafariComposeTests {
         #expect(composer.selectedList === usd)
         #expect(composer.priceText.isEmpty)
         #expect(composer.parsedPrice == .empty)
-        #expect(composer.pagePriceHint?.plainSpaces == "Page price: €449.00" || !UILanguage.isEnglish)
-        #expect(composer.pagePriceHint?.contains("€449.00") == true)
+        #expect(composer.pagePriceHint?.plainSpaces == "Page price: €449" || !UILanguage.isEnglish)
+        #expect(composer.pagePriceHint?.contains("€449") == true)
 
         composer.destination = .list(eur.uuid)
         #expect(composer.priceText == "449.00")

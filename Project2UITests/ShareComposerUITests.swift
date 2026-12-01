@@ -46,7 +46,7 @@ final class ShareComposerUITests: XCTestCase {
         let list = HomeScreen(app: app).waitUntilShown().open(card: "Alex")
         list.itemRow("KIVIK 3-seat sofa").waitToAppear()
         list.mustHaveMarker("KIVIK 3-seat sofa").waitToAppear()
-        XCTAssertEqual(list.itemTotal("KIVIK 3-seat sofa").waitToAppear().label, "$449.00")
+        XCTAssertEqual(list.itemTotal("KIVIK 3-seat sofa").waitToAppear().label, "$449")
     }
 
     /// SE-04a picker: active lists, pinned first, "New List…" last; SE-04/SE-06 a new list
@@ -113,7 +113,7 @@ final class ShareComposerUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: pictured, object: composer.linkCard)],
                                         timeout: uiTimeout), .completed, "the og:image is on the card")
         XCTAssertTrue(composer.listPicker.label.contains("Alex"), composer.listPicker.label)
-        XCTAssertEqual(composer.pagePriceHint.waitToAppear().label, "Page price: €449.00")
+        XCTAssertEqual(composer.pagePriceHint.waitToAppear().label, "Page price: €449")
         // Empty field: XCUITest reports the placeholder as its value.
         XCTAssertTrue(["", "Price"].contains(composer.priceField.value as? String ?? ""), "USD list: the field stays empty")
         attachScreenshot(of: app, named: "composer-safari-hint")
@@ -129,7 +129,7 @@ final class ShareComposerUITests: XCTestCase {
 
         let list = HomeScreen(app: app).waitUntilShown().open(row: "Victoria")
         list.itemRow("KIVIK 3-seat sofa").waitToAppear()
-        XCTAssertEqual(list.itemTotal("KIVIK 3-seat sofa").waitToAppear().label, "€449.00")
+        XCTAssertEqual(list.itemTotal("KIVIK 3-seat sofa").waitToAppear().label, "€449")
         let thumb = app.buttons["item.linkThumb.KIVIK 3-seat sofa"].waitToAppear()
         XCTAssertEqual(thumb.value as? String, "Picture", "the picture was saved with the item")
     }

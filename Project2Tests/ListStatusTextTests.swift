@@ -60,7 +60,7 @@ struct ListStatusTextTests {
         let summary = BudgetCalculator.summary(
             of: [BudgetLine(price: dec("10"), currencyCode: "EUR")], listCurrencyCode: "USD")
         #expect(ListStatusText.hasPrices(summary))
-        #expect(summary.toBuy == 0, "excluded from sums (DM-22), so the tile shows $0.00, not '—'")
+        #expect(summary.toBuy == 0, "excluded from sums (DM-22), so the tile shows $0, not '—'")
     }
 
     // MARK: - HM-18 parts for S1–S6
@@ -84,29 +84,29 @@ struct ListStatusTextTests {
         Case(state: "S1", lines: [], progress: .empty, amount: "—", progressText: "Empty", percent: nil,
              budgetShort: "No budget", budgetFull: "No budget"),
         Case(state: "S1 budget", lines: [], budget: "500", currency: "EUR", progress: .empty, amount: "—",
-             progressText: "Empty", percent: nil, budgetShort: "Budget €500", budgetFull: "budget €500.00"),
+             progressText: "Empty", percent: nil, budgetShort: "Budget €500", budgetFull: "budget €500"),
         Case(state: "S2", lines: ["-", "-", "-"], budget: "500", currency: "EUR", progress: .items(3),
              amount: "—", progressText: "3 items", percent: nil,
-             budgetShort: "Budget €500", budgetFull: "budget €500.00"),
+             budgetShort: "Budget €500", budgetFull: "budget €500"),
         Case(state: "S2 one", lines: ["-"], progress: .items(1), amount: "—", progressText: "1 item",
              percent: nil, budgetShort: "No budget", budgetFull: "No budget"),
-        Case(state: "S3", lines: alexLines, progress: .bought(percent: 8), amount: "$340.00",
+        Case(state: "S3", lines: alexLines, progress: .bought(percent: 8), amount: "$340",
              progressText: "8% bought", percent: "8%", budgetShort: "No budget", budgetFull: "No budget"),
-        Case(state: "S4", lines: alexLines, budget: "500", progress: .bought(percent: 8), amount: "$340.00",
+        Case(state: "S4", lines: alexLines, budget: "500", progress: .bought(percent: 8), amount: "$340",
              progressText: "8% bought", percent: "8%",
-             budgetShort: "$130 to spare", budgetFull: "$130.00 to spare of $500.00"),
+             budgetShort: "$130 to spare", budgetFull: "$130 to spare of $500"),
         // HM-21 example: planned €340, budget €500.
         Case(state: "S4 spec", lines: ["340"], budget: "500", currency: "EUR", progress: .bought(percent: 0),
-             amount: "€340.00", progressText: "0% bought", percent: "0%",
-             budgetShort: "€160 to spare", budgetFull: "€160.00 to spare of €500.00"),
+             amount: "€340", progressText: "0% bought", percent: "0%",
+             budgetShort: "€160 to spare", budgetFull: "€160 to spare of €500"),
         // HM-23: planned == budget is "to spare", not over.
-        Case(state: "S4 edge", lines: ["370"], budget: "370", progress: .bought(percent: 0), amount: "$370.00",
+        Case(state: "S4 edge", lines: ["370"], budget: "370", progress: .bought(percent: 0), amount: "$370",
              progressText: "0% bought", percent: "0%",
-             budgetShort: "$0 to spare", budgetFull: "$0.00 to spare of $370.00"),
+             budgetShort: "$0 to spare", budgetFull: "$0 to spare of $370"),
         // HM-20/21: planned €315, budget €300, nothing bought.
         Case(state: "S5", lines: victoriaLines, budget: "300", currency: "EUR", progress: .bought(percent: 0),
-             amount: "€315.00", progressText: "0% bought", percent: "0%",
-             budgetShort: "€15 over", budgetFull: "plan €15.00 over budget", isOverBudget: true),
+             amount: "€315", progressText: "0% bought", percent: "0%",
+             budgetShort: "€15 over", budgetFull: "plan €15 over budget", isOverBudget: true),
         // LI-08: budget 0, so any planned amount is over.
         Case(state: "S5 zero", lines: ["0.01"], budget: "0", progress: .bought(percent: 0), amount: "$0.01",
              progressText: "0% bought", percent: "0%",
@@ -114,12 +114,12 @@ struct ListStatusTextTests {
         Case(state: "S5 JPY", lines: ["1234.5"], budget: "0", currency: "JPY", progress: .bought(percent: 0),
              amount: "¥1,235", progressText: "0% bought", percent: "0%",
              budgetShort: "¥1,235 over", budgetFull: "plan ¥1,235 over budget", isOverBudget: true),
-        Case(state: "S6", lines: ["10✓", "5✓"], progress: .allBought, amount: "$0.00",
+        Case(state: "S6", lines: ["10✓", "5✓"], progress: .allBought, amount: "$0",
              progressText: "All bought", percent: "100%", budgetShort: "No budget", budgetFull: "No budget"),
         // HM-24 / HM-22: everything bought, the plan still over budget: the over part stays red.
         Case(state: "S6 over", lines: ["315✓"], budget: "300", currency: "EUR", progress: .allBought,
-             amount: "€0.00", progressText: "All bought", percent: "100%",
-             budgetShort: "€15 over", budgetFull: "plan €15.00 over budget", isOverBudget: true),
+             amount: "€0", progressText: "All bought", percent: "100%",
+             budgetShort: "€15 over", budgetFull: "plan €15 over budget", isOverBudget: true),
     ]
 
     @Test("HM-18 the status parts for S1–S6 in en_US", .englishUI, arguments: cases)
@@ -265,14 +265,14 @@ struct ListStatusTextTests {
     @Test("Amounts follow the injected locale, not the device region")
     func locale() {
         let ru = Self.status(Self.alexLines, budget: "500", currency: "EUR", locale: Self.ruRU)
-        #expect(ru.amount.plainSpaces == "340,00 €")
-        #expect(ru.budgetFull.plainSpaces.contains("130,00 €"))
-        #expect(ru.budgetFull.plainSpaces.contains("500,00 €"))
+        #expect(ru.amount.plainSpaces == "340 €")
+        #expect(ru.budgetFull.plainSpaces.contains("130 €"))
+        #expect(ru.budgetFull.plainSpaces.contains("500 €"))
         #expect(ru.budgetShort.plainSpaces.contains("130 €"))
         #expect(ru.percentText?.plainSpaces == "8 %")
 
         let en = Self.status(Self.alexLines, budget: "500", currency: "EUR", locale: Self.enUS)
-        #expect(en.budgetFull.contains("€130.00"))
+        #expect(en.budgetFull.contains("€130"))
         #expect(en.budgetShort.contains("€130"))
     }
 
@@ -300,15 +300,15 @@ struct ListStatusTextTests {
     static let labelCases: [LabelCase] = [
         LabelCase(name: "Kitchen", lines: [], expected: "Kitchen, empty, no budget"),
         LabelCase(name: "Kitchen", lines: ["-", "-", "-"], budget: "500", currency: "EUR",
-                  expected: "Kitchen, 3 items, no prices yet, budget €500.00"),
+                  expected: "Kitchen, 3 items, no prices yet, budget €500"),
         LabelCase(name: "Eva", lines: ["30", "25", "40", "20×2", "45", "-"],
-                  expected: "Eva, to buy $180.00, 0% bought, no budget"),
+                  expected: "Eva, to buy $180, 0% bought, no budget"),
         LabelCase(name: "Alex", lines: alexLines, budget: "500",
-                  expected: "Alex, to buy $340.00, 8% bought, $130.00 to spare of $500.00 budget"),
+                  expected: "Alex, to buy $340, 8% bought, $130 to spare of $500 budget"),
         LabelCase(name: "Victoria", lines: victoriaLines, budget: "300", currency: "EUR",
-                  expected: "Victoria, to buy €315.00, 0% bought, plan €15.00 over budget"),
+                  expected: "Victoria, to buy €315, 0% bought, plan €15 over budget"),
         LabelCase(name: "Kitchen", lines: ["10✓"], budget: "50",
-                  expected: "Kitchen, all bought, $40.00 to spare of $50.00 budget"),
+                  expected: "Kitchen, all bought, $40 to spare of $50 budget"),
     ]
 
     @Test("HM-16 one VoiceOver sentence per tile/row; the budget is always read, without ⚠",

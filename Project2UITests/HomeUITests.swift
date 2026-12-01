@@ -23,10 +23,10 @@ final class HomeUITests: XCTestCase {
     func testSeedSectionsAndStatus() {
         let home = HomeScreen(app: Launch.app()).waitUntilShown()
 
-        home.card("Alex").waitForLabel(containing: "to buy $340.00, 8% bought, $130.00 to spare of $500.00 budget")
+        home.card("Alex").waitForLabel(containing: "to buy $340, 8% bought, $130 to spare of $500 budget")
         XCTAssertFalse(home.row("Alex").exists)
         home.row("Eva").waitForLabel(containing: "0% bought, no budget")
-        home.row("Victoria").waitForLabel(containing: "0% bought, plan €15.00 over budget")
+        home.row("Victoria").waitForLabel(containing: "0% bought, plan €15 over budget")
         XCTAssertLessThan(home.top(of: home.row("Eva")), home.top(of: home.row("Victoria")))
     }
 
@@ -91,7 +91,7 @@ final class HomeUITests: XCTestCase {
     }
 
     /// HM-30: rows have three lines (name + to buy / progress / budget) and the same height
-    /// whatever the budget state: Eva "No budget" next to Victoria "⚠ plan €15.00 over budget" (S5).
+    /// whatever the budget state: Eva "No budget" next to Victoria "⚠ plan €15 over budget" (S5).
     @MainActor
     func testRowsHaveTheSameHeightInEveryBudgetState() {
         let home = HomeScreen(app: Launch.app()).waitUntilShown()
