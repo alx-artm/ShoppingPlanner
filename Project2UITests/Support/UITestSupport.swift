@@ -298,6 +298,52 @@ extension XCUIElement {
         return false
     }
 
+    /// Turns a `Toggle` row on (see `setSwitch`).
+    @MainActor
+    func turnOnSwitch(file: StaticString = #filePath, line: UInt = #line) {
+        setSwitch(isOn: true, file: file, line: line)
+    }
+
+    /// Sets a `Toggle` row in a Form to on or off by tapping the switch itself, until the row's
+    /// `value` says so, at most `attempts` taps.
+    ///
+    /// The row is a Switch the width of the cell (identifier, label, value); the control that
+    /// takes the tap is a Switch inside it (iPhone 17 Pro: row 370 pt wide, inner switch 63 pt at
+    /// its trailing edge). Tapping the middle of the row hits the label and does nothing, and the
+    /// old tap at 95 % of the row width landed 4.5 pt from the switch's edge, sent at once, with
+    /// no hittability wait and no retry. CI run 46628059787 (PR #33, iPhone 17 Pro, iOS 26.5):
+    /// the Share composer's Must-Have switch stayed off on the try and on the retry.
+    ///
+    /// Here each tap goes to the centre of the inner switch once it is hittable. The value is
+    /// read before each tap and a tap goes out only while the switch still shows the old value,
+    /// so a retry never undoes a tap that arrived late (as `press(_:untilValueOf:)` does for ⇧⌘M).
+    /// Each tap is a named step in the test report, so a run that needed a retry shows it.
+    @MainActor
+    func setSwitch(isOn: Bool, attempts: Int = 3, resultTimeout: TimeInterval = 5,
+                   file: StaticString = #filePath, line: UInt = #line) {
+        let expected = isOn ? "1" : "0"
+        waitToAppear(file: file, line: line)
+        let isExpected = NSPredicate(format: "value == %@", expected)
+        for attempt in 1...max(attempts, 1) {
+            if value as? String == expected { return }
+            // Looked up per attempt: the row can be re-created between taps.
+            let knob = switches.firstMatch
+            XCTContext.runActivity(named: "Tap \(identifier) switch → \(expected) (attempt \(attempt))") { _ in
+                if knob.exists {
+                    knob.waitToBeHittable(file: file, line: line).tap()
+                } else {
+                    // No inner switch reported: the switch sits at the row's trailing edge.
+                    waitToBeHittable(file: file, line: line)
+                    coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+                }
+            }
+            let changed = XCTNSPredicateExpectation(predicate: isExpected, object: self)
+            if XCTWaiter().wait(for: [changed], timeout: resultTimeout) == .completed { return }
+        }
+        XCTFail("\(self) value is '\(value as? String ?? "nil")', expected '\(expected)' after "
+                + "\(attempts) taps (\(resultTimeout)s each)", file: file, line: line)
+    }
+
     /// Waits until `label` equals `expected` (labels update asynchronously after a tap).
     @MainActor
     func waitForLabel(_ expected: String, timeout: TimeInterval = uiTimeout,

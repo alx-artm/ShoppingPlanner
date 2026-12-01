@@ -354,12 +354,11 @@ struct ItemEditScreen {
     var cancelButton: XCUIElement { app.buttons["itemEdit.cancelButton"] }
     var mustHaveToggle: XCUIElement { app.switches["itemEdit.mustHaveToggle"].firstMatch }
 
-    /// Flips the Must-Have switch: a tap on its trailing edge, where the switch is (the
-    /// middle of the row is the label).
-    func flipMustHave() {
-        let before = mustHaveToggle.waitToAppear().value as? String
-        mustHaveToggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        mustHaveToggle.waitForValue(before == "1" ? "0" : "1")
+    /// Flips the Must-Have switch: a tap on the switch itself, not the row (the middle of the
+    /// row is the label), retried if it is lost (`setSwitch`).
+    func flipMustHave(file: StaticString = #filePath, line: UInt = #line) {
+        let before = mustHaveToggle.waitToAppear(file: file, line: line).value as? String
+        mustHaveToggle.setSwitch(isOn: before != "1", file: file, line: line)
     }
     var deleteButton: XCUIElement { app.buttons["itemEdit.deleteButton"] }
 
