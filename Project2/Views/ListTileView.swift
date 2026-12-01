@@ -21,7 +21,6 @@ struct ListTileView: View {
     var isSelected = false
 
     @Environment(\.locale) private var locale
-    @ScaledMetric(relativeTo: .title2) private var badgeDiameter: CGFloat = 36
     /// Keeps the bottom line the same height for a progress bar or a caption.
     @ScaledMetric(relativeTo: .caption) private var footerHeight: CGFloat = 16
 
@@ -30,7 +29,7 @@ struct ListTileView: View {
 
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 8) {
-                ListIconBadge(list: list, diameter: badgeDiameter)
+                HomeListIconBadge(list: list)
                 Spacer(minLength: 0)
                 ToBuyText(status: status)
                     .font(.title2.bold())
@@ -43,6 +42,9 @@ struct ListTileView: View {
                 .font(.headline)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
+                // VP-01: the name takes the height it needs (up to two lines), so a long name
+                // makes the grid row taller instead of being cut to one line ("Подарки на Новы…").
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             // A one-line name leaves the space above the budget, so the budget
@@ -60,15 +62,15 @@ struct ListTileView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: Radius.card))
         .overlay {
             if isSelected {
-                RoundedRectangle(cornerRadius: 16)
+                RoundedRectangle(cornerRadius: Radius.card)
                     // The open list's own color (M7.5), as on its screen.
                     .strokeBorder(list.color.ink, lineWidth: 2)
             }
         }
-        .contentShape(.rect(cornerRadius: 16))
+        .contentShape(.rect(cornerRadius: Radius.card))
     }
 
     /// Bar + percent bought (HM-19), or "Empty" / "3 items" without prices (HM-06).

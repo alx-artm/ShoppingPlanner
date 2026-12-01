@@ -85,6 +85,8 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            // VP-10: inline like every other sheet.
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", systemImage: "checkmark", role: .confirm) {

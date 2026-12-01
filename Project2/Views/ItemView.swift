@@ -90,9 +90,14 @@ struct ItemView: View {
 
                 Section {
                     // Spec 11 (MH-05): a draft change like the other fields; ✕ drops it.
-                    Toggle("Must-Have", isOn: $draft.isMustHave)
-                        // Orange like the ★ of the row (M7.5), not the list's ink.
-                        .tint(.orange)
+                    // VP-05: the same ★ row as the Share composer's.
+                    Toggle(isOn: $draft.isMustHave) {
+                        Label("Must-Have", systemImage: "star.fill")
+                    }
+                    // Orange like the ★ of the row (M7.5), not the list's ink: the switch, and
+                    // the icon (a Form tints row icons with the accent unless `listItemTint` says otherwise).
+                    .tint(.orange)
+                    .listItemTint(.orange)
                         .accessibilityIdentifier("itemEdit.mustHaveToggle")
                     adaptiveRow("Price per unit") {
                         MoneyField("Price", value: $draft.price, currencyCode: currencyCode,

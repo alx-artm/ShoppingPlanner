@@ -193,13 +193,20 @@ struct ItemRowView: View {
                 }
                 if let host {
                     // LP-08: the link chip; the tile, the context menu and item details open it.
-                    Label(host, systemImage: "link")
-                        .labelStyle(.titleAndIcon)
-                        .lineLimit(1)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1)
-                        .background(.quaternary, in: .capsule)
-                        .accessibilityIdentifier("item.link.\(item.name)")
+                    // VP-06: an HStack, not a Label: a Label in a List row takes the row's wide
+                    // icon spacing ("🔗    host").
+                    HStack(spacing: 4) {
+                        Image(systemName: "link")
+                            .imageScale(.small)
+                            .accessibilityHidden(true)
+                        Text(verbatim: host)
+                    }
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+                    .background(.quaternary, in: .capsule)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("item.link.\(item.name)")
                 }
             }
             .font(.subheadline)

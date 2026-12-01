@@ -47,6 +47,24 @@ struct ListIconBadge: View {
     }
 }
 
+/// The list badge on Home: the same diameter on a pinned tile and in an "All Lists" row
+/// (spec 02 HM-47, HM-48), 32 pt at the default text size, scaled like `.body`.
+/// Both views use this one view, so the size is defined once.
+struct HomeListIconBadge: View {
+    /// The diameter at the default (Large) text size.
+    static let baseDiameter: CGFloat = 32
+    /// The text style the diameter scales with.
+    static let textStyle: Font.TextStyle = .body
+
+    let list: ListModel
+
+    @ScaledMetric(relativeTo: HomeListIconBadge.textStyle) private var diameter = HomeListIconBadge.baseDiameter
+
+    var body: some View {
+        ListIconBadge(list: list, diameter: diameter)
+    }
+}
+
 #Preview {
     HStack {
         ListIconBadge(iconName: "cart", iconKind: .symbol, color: .blue, diameter: 32)

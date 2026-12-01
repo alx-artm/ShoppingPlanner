@@ -29,6 +29,7 @@
 		5FB3C0DE2ED500010000000A /* ListStatusText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB3C0DE2ED5000100000009 /* ListStatusText.swift */; };
 		5FB3C0DE2ED500010000000C /* ListShareText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB3C0DE2ED500010000000B /* ListShareText.swift */; };
 		5FB3C0DE2ED500010000000E /* AppNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB3C0DE2ED500010000000D /* AppNavigation.swift */; };
+		5FC1D0DE2F90000100000005 /* Radius.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FC1D0DE2F90000100000004 /* Radius.swift */; };
 		5FB3C0DE2ED5000100000010 /* ListIconBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB3C0DE2ED500010000000F /* ListIconBadge.swift */; };
 		5FB3C0DE2ED5000100000012 /* ListTileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB3C0DE2ED5000100000011 /* ListTileView.swift */; };
 		5FB3C0DE2ED5000100000014 /* ListInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB3C0DE2ED5000100000013 /* ListInfoView.swift */; };
@@ -56,6 +57,8 @@
 		5FBAC0DE2F25000100000004 /* LinkThumbnail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FBAC0DE2F25000100000003 /* LinkThumbnail.swift */; };
 		5FBAC0DE2F25000100000006 /* LinkMetadataFetching.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FBAC0DE2F25000100000005 /* LinkMetadataFetching.swift */; };
 		5FBAC0DE2F25000100000008 /* LinkPreviewService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FBAC0DE2F25000100000007 /* LinkPreviewService.swift */; };
+		5FC1D0DE2F90000100000002 /* LinkCardMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FC1D0DE2F90000100000001 /* LinkCardMetrics.swift */; };
+		5FC1D0DE2F90000100000003 /* LinkCardMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FC1D0DE2F90000100000001 /* LinkCardMetrics.swift */; };
 		5FBAC0DE2F2500010000000A /* ItemLinkDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FBAC0DE2F25000100000009 /* ItemLinkDisplay.swift */; };
 		5FBAC0DE2F2500010000000C /* LinkOpener.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FBAC0DE2F2500010000000B /* LinkOpener.swift */; };
 		5FBAC0DE2F2500010000000E /* LinkPreviewCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FBAC0DE2F2500010000000D /* LinkPreviewCard.swift */; };
@@ -198,6 +201,7 @@
 		5FB3C0DE2ED5000100000009 /* ListStatusText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListStatusText.swift; sourceTree = "<group>"; };
 		5FB3C0DE2ED500010000000B /* ListShareText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListShareText.swift; sourceTree = "<group>"; };
 		5FB3C0DE2ED500010000000D /* AppNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppNavigation.swift; sourceTree = "<group>"; };
+		5FC1D0DE2F90000100000004 /* Radius.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Radius.swift; sourceTree = "<group>"; };
 		5FB3C0DE2ED500010000000F /* ListIconBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListIconBadge.swift; sourceTree = "<group>"; };
 		5FB3C0DE2ED5000100000011 /* ListTileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListTileView.swift; sourceTree = "<group>"; };
 		5FB3C0DE2ED5000100000013 /* ListInfoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListInfoView.swift; sourceTree = "<group>"; };
@@ -225,6 +229,7 @@
 		5FBAC0DE2F25000100000003 /* LinkThumbnail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkThumbnail.swift; sourceTree = "<group>"; };
 		5FBAC0DE2F25000100000005 /* LinkMetadataFetching.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkMetadataFetching.swift; sourceTree = "<group>"; };
 		5FBAC0DE2F25000100000007 /* LinkPreviewService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkPreviewService.swift; sourceTree = "<group>"; };
+		5FC1D0DE2F90000100000001 /* LinkCardMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkCardMetrics.swift; sourceTree = "<group>"; };
 		5FBAC0DE2F25000100000009 /* ItemLinkDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemLinkDisplay.swift; sourceTree = "<group>"; };
 		5FBAC0DE2F2500010000000B /* LinkOpener.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkOpener.swift; sourceTree = "<group>"; };
 		5FBAC0DE2F2500010000000D /* LinkPreviewCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkPreviewCard.swift; sourceTree = "<group>"; };
@@ -414,6 +419,7 @@
 				5FB5C0DE2EF5000100000007 /* ListDetailText.swift */,
 				5FC46C0DE2F0000100000001 /* GroupRhythm.swift */,
 				5FBAC0DE2F25000100000009 /* ItemLinkDisplay.swift */,
+				5FC1D0DE2F90000100000001 /* LinkCardMetrics.swift */,
 				5FE7DB7380FBA2CC306B93FD /* SharePayload.swift */,
 				5FE8A1000000000000000001 /* SharePage.swift */,
 				5FE7641406EA222F931E3DDB /* ShareDefaults.swift */,
@@ -435,6 +441,7 @@
 				5FBDC0DE2F35000100000007 /* TipJarView.swift */,
 				5FB2C0DE2EC5000100000009 /* CurrencyPickerView.swift */,
 				5FB3C0DE2ED500010000000F /* ListIconBadge.swift */,
+				5FC1D0DE2F90000100000004 /* Radius.swift */,
 				5FB3C0DE2ED5000100000011 /* ListTileView.swift */,
 				5FB3C0DE2ED5000100000013 /* ListInfoView.swift */,
 				5FB3C0DE2ED5000100000015 /* TemplatePickerView.swift */,
@@ -701,6 +708,7 @@
 				5FB3C0DE2ED500010000000C /* ListShareText.swift in Sources */,
 				5FB3C0DE2ED500010000000E /* AppNavigation.swift in Sources */,
 				5FB3C0DE2ED5000100000010 /* ListIconBadge.swift in Sources */,
+				5FC1D0DE2F90000100000005 /* Radius.swift in Sources */,
 				5FB3C0DE2ED5000100000012 /* ListTileView.swift in Sources */,
 				5FB3C0DE2ED5000100000014 /* ListInfoView.swift in Sources */,
 				5FB3C0DE2ED5000100000016 /* TemplatePickerView.swift in Sources */,
@@ -734,6 +742,7 @@
 				5FBDC0DE2F35000100000008 /* TipJarView.swift in Sources */,
 				5FBAC0DE2F2500010000000C /* LinkOpener.swift in Sources */,
 				5FBAC0DE2F2500010000000A /* ItemLinkDisplay.swift in Sources */,
+				5FC1D0DE2F90000100000002 /* LinkCardMetrics.swift in Sources */,
 				5FBAC0DE2F25000100000006 /* LinkMetadataFetching.swift in Sources */,
 				5FBAC0DE2F25000100000004 /* LinkThumbnail.swift in Sources */,
 				5FBAC0DE2F25000100000002 /* LinkPreview.swift in Sources */,
@@ -800,6 +809,7 @@
 				5FE7ECC3FD95D832F0018B46 /* ShareComposerModel.swift in Sources */,
 				5FE8A1000000000000000006 /* ShareImageLoader.swift in Sources */,
 				5FE720F1F4AC93DB00DD9B47 /* ShareComposerView.swift in Sources */,
+				5FC1D0DE2F90000100000003 /* LinkCardMetrics.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
