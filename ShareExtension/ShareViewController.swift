@@ -21,11 +21,24 @@ final class ShareViewController: UIViewController {
     /// may reuse the process and the data would be stale (B.4 p.1).
     private var container: ModelContainer?
     private var hosting: UIHostingController<ShareRootView>?
+    /// The compose model, to stop its title and picture loads on every way out.
+    private var model: ShareComposerModel?
+    /// `completeRequest` or `cancelRequest` was called: each request is answered exactly once.
+    private var isAnswered = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemGroupedBackground
         Task { await load() }
+    }
+
+    /// Swipe-down closes the sheet without Save or Cancel: the request must still be answered,
+    /// or the host keeps waiting on an extension that is gone (spec 06 B.2 "Cancel, Close, or
+    /// swipe down: nothing was written").
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        Self.logger.info("viewDidDisappear, answered: \(self.isAnswered, privacy: .public)")
+        cancel()
     }
 
     private func load() async {
@@ -36,6 +49,7 @@ final class ShareViewController: UIViewController {
             screen = .unsupported
         case .link(let payload):
             if let model = makeModel(for: payload) {
+                self.model = model
                 screen = .compose(model)
             } else {
                 screen = .unavailable
@@ -82,8 +96,7 @@ final class ShareViewController: UIViewController {
                 self?.finish()
             },
             onCancel: { [weak self] in
-                self?.extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
-                self?.container = nil
+                self?.cancel()
             })
         let hosting = UIHostingController(rootView: root)
         addChild(hosting)
@@ -95,7 +108,19 @@ final class ShareViewController: UIViewController {
     }
 
     private func finish() {
+        guard !isAnswered else { return }
+        isAnswered = true
+        model?.cancel()
         extensionContext?.completeRequest(returningItems: nil)
+        container = nil
+    }
+
+    /// Cancel, Close, or the sheet swiped away: nothing is written.
+    private func cancel() {
+        guard !isAnswered else { return }
+        isAnswered = true
+        model?.cancel()
+        extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
         container = nil
     }
 
