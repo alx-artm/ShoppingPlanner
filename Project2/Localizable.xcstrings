@@ -1848,6 +1848,17 @@
         }
       }
     },
+    "No link found" : {
+      "comment" : "Share Extension: the shared text has no web link (SE-34).",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ссылка не найдена"
+          }
+        }
+      }
+    },
     "No Lists Yet" : {
       "localizations" : {
         "ru" : {
@@ -2748,6 +2759,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sumwise сейчас недоступен"
+          }
+        }
+      }
+    },
+    "Sumwise saves product links — share a product page." : {
+      "comment" : "Share Extension: explanation under \"No link found\" (SE-34).",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sumwise сохраняет ссылки на товары — поделитесь страницей товара."
           }
         }
       }

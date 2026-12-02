@@ -47,6 +47,8 @@ final class ShareViewController: UIViewController {
         switch ShareInput.from(urls: urls, texts: texts, page: page) {
         case .unsupported:
             screen = .unsupported
+        case .noLink:
+            screen = .noLink // the store is never opened for it (SE-34)
         case .link(let payload):
             if let model = makeModel(for: payload) {
                 self.model = model

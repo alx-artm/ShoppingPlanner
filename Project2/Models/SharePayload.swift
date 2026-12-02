@@ -61,8 +61,13 @@ enum ShareInput: Equatable, Sendable {
     case link(SharePayload)
     /// Not a web link (`mailto:`, `file://`, no host): "This link can't be added" (B.2).
     case unsupported
+    /// Only text, and no http(s) link in it (a note, a message): "No link found" (SE-34).
+    case noLink
 
-    /// Reads the attachments of the share request (SE-01a).
+    /// Reads the attachments of the share request (SE-01a). Without a web link among `urls`
+    /// and the page, the first http(s) link written in a text (SE-31): shop apps share "Look
+    /// what I found at ZARA: https://…" as `public.plain-text` only. The rest of that text is
+    /// then the name candidate (SE-32).
     /// - Parameters:
     ///   - urls: `public.url` items, in the order they came. The activation rule allows only
     ///     one web URL, but a file URL can still come along; the first web link wins.
@@ -72,18 +77,88 @@ enum ShareInput: Equatable, Sendable {
     ///     the request has no `public.url` (the shared link wins, SE-09).
     static func from(urls: [URL], texts: [String], page: SharePage? = nil) -> ShareInput {
         let candidates = urls + [page?.url].compactMap { $0 }
-        guard let shared = candidates.lazy.compactMap({ ItemLink.url(from: $0.absoluteString) }).first,
-              let url = URL(string: ItemLink.normalized(shared.absoluteString)) else {
-            return .unsupported
+        if let shared = candidates.lazy.compactMap({ ItemLink.url(from: $0.absoluteString) }).first,
+           let url = URL(string: ItemLink.normalized(shared.absoluteString)) {
+            return .link(SharePayload(url: url, appText: appText(in: texts, besides: url), page: page))
         }
-        let appText = texts.lazy
+        // Nothing but text: the link may be inside it (SE-31).
+        guard urls.isEmpty, page == nil else { return .unsupported }
+        for text in texts {
+            let links = ShareLinkText.webLinks(in: text)
+            guard let found = links.first,
+                  let url = URL(string: ItemLink.normalized(found.url.absoluteString)) else { continue }
+            let rest = ShareLinkText.nameCandidate(text, removing: links.map(\.range))
+            return .link(SharePayload(url: url, appText: rest ?? appText(in: texts, besides: url)))
+        }
+        let hasText = texts.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return hasText ? .noLink : .unsupported
+    }
+
+    /// The first text that can be a name: not blank, not a link, not containing the link,
+    /// at most `SharePayload.maxAppTextLength` (SE-01a (c)).
+    private static func appText(in texts: [String], besides url: URL) -> String? {
+        texts.lazy
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .first { text in
                 !text.isEmpty && text.count <= SharePayload.maxAppTextLength
                     && ItemLink.url(from: text) == nil
                     && !text.contains(url.absoluteString)
             }
-        return .link(SharePayload(url: url, appText: appText, page: page))
+    }
+}
+
+/// A web link written inside a shared text (spec 06 Part C, SE-31, SE-32).
+enum ShareLinkText {
+    /// Punctuation that ends a sentence, not the link: "…html)." → "…html".
+    private static let trailingPunctuation: Set<Character> = [".", ",", ";", ":", "!", "?", ")", "]", "»", "\"", "'"]
+
+    /// The http(s) links in `text`, in order, that are written with their scheme ("zara.com/abc"
+    /// is not taken: a guess, SE-31), checked by `ItemLink.url(from:)`, without trailing
+    /// punctuation; `range` is where each is in `text`, punctuation left out. The first is the link.
+    static func webLinks(in text: String) -> [(url: URL, range: Range<String.Index>)] {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else {
+            return []
+        }
+        var links: [(url: URL, range: Range<String.Index>)] = []
+        let matches = detector.matches(in: text, range: NSRange(text.startIndex..., in: text))
+        for match in matches {
+            guard let found = Range(match.range, in: text) else { continue }
+            var end = found.upperBound
+            while end > found.lowerBound, let last = text[found.lowerBound..<end].last,
+                  trailingPunctuation.contains(last),
+                  // A ")" closes a "(" of the link itself (Wikipedia-style paths) and stays.
+                  !(last == ")" && text[found.lowerBound..<end].contains("(")) {
+                end = text.index(before: end)
+            }
+            let written = String(text[found.lowerBound..<end])
+            let lowercased = written.lowercased()
+            guard lowercased.hasPrefix("http://") || lowercased.hasPrefix("https://"),
+                  let url = ItemLink.url(from: written) else { continue }
+            links.append((url, found.lowerBound..<end))
+        }
+        return links
+    }
+
+    /// Separators and punctuation left at the ends once the link is gone
+    /// ("Sofa – https://…" → "Sofa", "Lamp (https://…)." → "Lamp").
+    private static let edgeSeparators: Set<Character> = [":", "-", "–", "—", "|", ".", ",", ";"]
+
+    /// The text without its links (and the empty brackets around them), whitespace collapsed,
+    /// separators trimmed at both ends; `nil` when nothing is left or it is longer than
+    /// `SharePayload.maxAppTextLength` (SE-32).
+    static func nameCandidate(_ text: String, removing ranges: [Range<String.Index>]) -> String? {
+        var rest = text
+        // From the end, so the earlier ranges stay valid.
+        for range in ranges.sorted(by: { $0.lowerBound > $1.lowerBound }) {
+            rest.replaceSubrange(range, with: " ")
+        }
+        var name = rest.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        for empty in ["( )", "()", "[ ]", "[]"] { name = name.replacingOccurrences(of: empty, with: " ") }
+        name = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        while let last = name.last, edgeSeparators.contains(last) || last == " " { name.removeLast() }
+        while let first = name.first, edgeSeparators.contains(first) || first == " " { name.removeFirst() }
+        guard !name.isEmpty, name.count <= SharePayload.maxAppTextLength else { return nil }
+        return name
     }
 }
 
