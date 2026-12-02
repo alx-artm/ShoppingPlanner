@@ -198,12 +198,15 @@ struct SharePriceTests {
         var jsonLD: [String] = []
         var productMeta: ([String], [String]) = ([], [])
         var ogMeta: ([String], [String]) = ([], [])
+        /// `document.URL` (decides between offers that differ, Zara colours).
+        var pageURL: String?
         let expected: String?
 
         var testDescription: String { name }
 
         var page: SharePage {
-            SharePage(productPrice: .init(amounts: productMeta.0, currencies: productMeta.1),
+            SharePage(url: pageURL.flatMap(URL.init(string:)),
+                      productPrice: .init(amounts: productMeta.0, currencies: productMeta.1),
                       ogPrice: .init(amounts: ogMeta.0, currencies: ogMeta.1), jsonLD: jsonLD)
         }
     }
@@ -285,7 +288,40 @@ struct SharePriceTests {
         Case(name: "meta with two different currencies", productMeta: (["1"], ["SEK", "EUR"]), expected: nil),
         Case(name: "meta repeated with the same values", productMeta: (["1", "1"], ["SEK", "sek"]), expected: "1 SEK"),
         Case(name: "nothing on the page", expected: nil),
+        // Real pages (2026-12-02), sanitized.
+        Case(name: "RTV Euro AGD: a numeric price a Double can't spell (99.99)",
+             jsonLD: [#"{"@type":"Product","offers":{"@type":"Offer","priceCurrency":"PLN","price":99.99,"url":"https://shop.example.pl/p.bhtml"}}"#],
+             expected: "99.99 PLN"),
+        Case(name: "numeric 64.99 and a whole 1299.00 written as a decimal",
+             jsonLD: [#"{"@type":"Product","offers":[{"price":64.99,"priceCurrency":"EUR"},{"price":64.990,"priceCurrency":"EUR"}]}"#,
+                      #"{"@type":"Product","offers":{"price":64.99,"priceCurrency":"EUR"}}"#],
+             expected: "64.99 EUR"),
+        Case(name: "a huge numeric price is no price", jsonLD: [#"{"@type":"Product","offers":{"price":1e16,"priceCurrency":"EUR"}}"#],
+             expected: nil),
+        Case(name: "Zara: ProductGroup, every colour and size at one price", jsonLD: [zaraGroup(sale: false)], expected: "59.9 USD"),
+        Case(name: "Zara: one colour on sale, the page of no colour is ambiguous",
+             jsonLD: [zaraGroup(sale: true)], pageURL: "https://www.zara.com/us/en/anorak-p08372233.html", expected: nil),
+        Case(name: "Zara: one colour on sale, the page of that colour (?v1=) names its price",
+             jsonLD: [zaraGroup(sale: true)], pageURL: "https://www.zara.com/us/en/anorak-p08372233.html?v1=222&v2=2420795",
+             expected: "45.99 USD"),
+        Case(name: "Zara: the other colour's page names the full price",
+             jsonLD: [zaraGroup(sale: true)], pageURL: "https://www.zara.com/us/en/anorak-p08372233.html?v1=111",
+             expected: "99.9 USD"),
+        Case(name: "an offer url of another page or colour doesn't decide",
+             jsonLD: [zaraGroup(sale: true)], pageURL: "https://www.zara.com/us/en/anorak-p08372233.html?v1=333",
+             expected: nil),
     ]
+
+    /// Zara's JSON-LD: a `ProductGroup` whose `hasVariant` products (colour × size) each have one
+    /// offer with the colour's page (`?v1=<colour id>`). With `sale`, colour 222 is cheaper.
+    static func zaraGroup(sale: Bool) -> String {
+        let variants = [("111", "Brown", "99.9"), ("222", "Reddish", sale ? "45.99" : "99.9")].flatMap { colour in
+            ["S", "M"].map { size in
+                #"{"@type":"Product","name":"ANORAK - \#(colour.1) - \#(size)","color":"\#(colour.1)","size":"\#(size)","offers":{"@type":"Offer","priceCurrency":"USD","price":"\#(sale ? colour.2 : "59.9")","url":"https://www.zara.com/us/en/anorak-p08372233.html?v1=\#(colour.0)","availability":"https://schema.org/InStock"}}"#
+            }
+        }
+        return #"{"@context":"https://schema.org/","@type":"ProductGroup","name":"ANORAK","productGroupID":"08372233","hasVariant":[\#(variants.joined(separator: ","))]}"#
+    }
 
     @Test("SE-07 the page price: JSON-LD Product offers, else product:price, else og:price; ambiguous → none",
           arguments: cases)
