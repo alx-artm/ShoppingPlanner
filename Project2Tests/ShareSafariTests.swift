@@ -145,6 +145,9 @@ struct LinkComparisonKeyTests {
         ("https://shop.com/p?q=a%20b&utm_medium=email", "https://shop.com/p?q=a%20b"),
         ("https://shop.com/p?utm_source=x#reviews", "https://shop.com/p#reviews"),
         ("https://shop.com/p", "https://shop.com/p"),
+        ("https://shop.com/p/", "https://shop.com/p"),
+        ("https://shop.com/p/?utm_source=x&size=M", "https://shop.com/p?size=M"),
+        ("https://shop.com/", "https://shop.com/"),
         ("shop.com/p?utm_source=x", "https://shop.com/p"),
         ("not a link", "not a link"),
     ])
@@ -156,10 +159,40 @@ struct LinkComparisonKeyTests {
         ("https://shop.com/p?x=1#a", "https://shop.com/p"),
         ("https://shop.com/p#a", "https://shop.com/p"),
         ("shop.com", "https://shop.com"),
+        ("https://www.ikea.com/pl/pl/p/kivik-s39405/?utm_source=x", "https://www.ikea.com/pl/pl/p/kivik-s39405"),
     ])
     func comparisonPrefix(_ link: String, _ expected: String) {
         #expect(ItemLink.comparisonPrefix(link) == expected)
         #expect(ItemLink.comparisonKey(link).hasPrefix(expected))
+    }
+
+    @Test("SE-15 (d) amended 2026-12-02: the base page is the same product as any of its variants; two variants differ",
+          arguments: [
+        // Zara: a colour adds ?v1=<colour>; the page opened from a grid has none.
+        ("https://www.zara.com/us/en/anorak-p08372233.html", "https://www.zara.com/us/en/anorak-p08372233.html?v1=613288606", true),
+        ("https://www.zara.com/us/en/anorak-p08372233.html?v1=613288606", "https://www.zara.com/us/en/anorak-p08372233.html", true),
+        ("https://www.zara.com/us/en/anorak-p08372233.html?v1=613288606",
+         "https://www.zara.com/us/en/anorak-p08372233.html?v1=613288606&utm_source=ig", true),
+        ("https://www.zara.com/us/en/anorak-p08372233.html?v1=567426542",
+         "https://www.zara.com/us/en/anorak-p08372233.html?v1=613288606", false),
+        ("https://www.zara.com/us/en/anorak-p08372233.html?v1=1&v2=9", "https://www.zara.com/us/en/anorak-p08372233.html?v1=1", false),
+        // Tracking-only parameters leave the base page.
+        ("https://www.zara.com/pl/pl/sukienka-p08609956.html?utm_source=x&fbclid=y",
+         "https://www.zara.com/pl/pl/sukienka-p08609956.html?v1=596623664", true),
+        // A trailing slash doesn't make another page.
+        ("https://www.ikea.com/pl/pl/p/kivik-s39405/", "https://www.ikea.com/pl/pl/p/kivik-s39405", true),
+        ("https://www.ikea.com/pl/pl/p/kivik-s39405/?itm=1", "https://www.ikea.com/pl/pl/p/kivik-s39405", true),
+        // Other shops.
+        ("https://allegro.pl/produkt/sluchawki-wenom-ca450d7d", "https://allegro.pl/produkt/sluchawki-wenom-ca450d7d?offerId=17191731000", true),
+        ("https://allegro.pl/produkt/sluchawki-wenom-ca450d7d?offerId=1", "https://allegro.pl/produkt/sluchawki-wenom-ca450d7d?offerId=2", false),
+        ("https://shop.example.com/p/shirt#reviews", "https://shop.example.com/p/shirt?variant=2", true),
+        ("https://shop.example.com/p/lamp-xl", "https://shop.example.com/p/lamp?size=xl", false),
+        ("https://shop.example.com/p/lamp", "https://other.example.com/p/lamp?size=xl", false),
+        ("https://shop.example.com/p/lamp", "http://shop.example.com/p/lamp?size=xl", false),
+    ])
+    func sameProduct(_ first: String, _ second: String, _ expected: Bool) {
+        #expect(ItemLink.isSameProduct(first, second) == expected)
+        #expect(ItemLink.isSameProduct(second, first) == expected, "the rule is symmetric")
     }
 }
 
@@ -595,7 +628,7 @@ final class ShareSafariComposeTests {
         #expect(ShareTitle.registrableDomain(of: "WWW.IKEA.COM") == "ikea.com")
     }
 
-    @Test("SE-15 (d) stored and shared links are compared without tracking parameters", arguments: [
+    @Test("SE-15 (d) stored and shared links are compared without tracking parameters; a base page matches its variants", arguments: [
         // (stored link, shared link, hint expected)
         ("https://www.allbirds.com/products/runner?_su_rec=111&_su_rec_id=a",
          "https://www.allbirds.com/products/runner?_su_rec=222&_su_rec_id=b", true),
@@ -607,6 +640,13 @@ final class ShareSafariComposeTests {
         ("https://shop.example.com/p/shirt?variant=1&utm_source=x", "https://shop.example.com/p/shirt?utm_source=y&variant=2", false),
         ("https://shop.example.com/p/lamp-xl", "https://shop.example.com/p/lamp", false),
         ("https://shop.example.com/p/lamp", "https://shop.example.com/p/lamp", true),
+        // (d) amended 2026-12-02: base page ≙ variant, both ways; a trailing slash is the same page.
+        ("https://www.zara.com/us/en/anorak-p08372233.html?v1=613288606", "https://www.zara.com/us/en/anorak-p08372233.html", true),
+        ("https://www.zara.com/us/en/anorak-p08372233.html", "https://www.zara.com/us/en/anorak-p08372233.html?v1=613288606", true),
+        ("https://www.zara.com/us/en/anorak-p08372233.html?v1=567426542",
+         "https://www.zara.com/us/en/anorak-p08372233.html?v1=613288606", false),
+        ("https://www.ikea.com/pl/pl/p/kivik-s39405", "https://www.ikea.com/pl/pl/p/kivik-s39405/", true),
+        ("https://www.ikea.com/pl/pl/p/kivik-s39405/", "https://www.ikea.com/pl/pl/p/kivik-s39405", true),
     ])
     func duplicateWithoutTracking(stored: String, shared: String, expected: Bool) throws {
         let group = fixture.store.createGroup(name: "Shoes", in: usd)

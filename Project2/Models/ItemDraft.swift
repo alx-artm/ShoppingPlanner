@@ -131,24 +131,53 @@ enum ItemLink {
     }
 
     /// The link as compared for "the same product" (SE-15): `normalized`, minus the tracking
-    /// query items above; the other items stay in their order, the fragment as `normalized` has it.
+    /// query items above and a trailing "/" of the path ("…/kivik/" ≙ "…/kivik"); the other
+    /// items stay in their order, the fragment as `normalized` has it.
     /// Comparison only — the stored link is never changed (SE-09).
-    /// "https://shop.com/p?_su_rec=1&size=M&utm_source=x" → "https://shop.com/p?size=M".
+    /// "https://shop.com/p/?_su_rec=1&size=M&utm_source=x" → "https://shop.com/p?size=M".
     static func comparisonKey(_ text: String) -> String {
         let link = normalized(text)
-        guard var components = URLComponents(string: link),
-              let items = components.percentEncodedQueryItems else { return link }
-        let kept = items.filter { !isTrackingKey($0.name) }
-        guard kept.count != items.count else { return link }
-        components.percentEncodedQueryItems = kept.isEmpty ? nil : kept
+        guard var components = URLComponents(string: link) else { return link }
+        var changed = false
+        if let items = components.percentEncodedQueryItems {
+            let kept = items.filter { !isTrackingKey($0.name) }
+            if kept.count != items.count {
+                components.percentEncodedQueryItems = kept.isEmpty ? nil : kept
+                changed = true
+            }
+        }
+        let path = components.percentEncodedPath
+        if path.count > 1, path.hasSuffix("/") {
+            components.percentEncodedPath = String(path.dropLast())
+            changed = true
+        }
+        guard changed else { return link }
         return components.string ?? link
     }
 
-    /// Scheme, host and path of a link, without query and fragment: every link with the same
-    /// comparison key starts with it ("https://shop.com/p?x=1#a" → "https://shop.com/p").
+    /// Scheme, host and path of a link, without query, fragment and a trailing "/": every link
+    /// of the same product starts with it ("https://shop.com/p/?x=1#a" → "https://shop.com/p").
     static func comparisonPrefix(_ text: String) -> String {
         let link = normalized(text)
-        return String(link.prefix { $0 != "?" && $0 != "#" })
+        let prefix = link.prefix { $0 != "?" && $0 != "#" }
+        let path = URLComponents(string: String(prefix))?.percentEncodedPath ?? ""
+        return String(path.count > 1 && prefix.hasSuffix("/") ? prefix.dropLast() : prefix)
+    }
+
+    /// Two links name the same product (SE-15, owner decision (d), amended 2026-12-02): equal
+    /// comparison keys, or the same page (scheme + host + path) where one side has no query
+    /// left — the product's base page and one of its variants ("…/p.html" ≙ "…/p.html?v1=5").
+    /// Two different variants ("?v1=5" vs "?v1=6") stay different products.
+    static func isSameProduct(_ first: String, _ second: String) -> Bool {
+        let firstKey = comparisonKey(first)
+        let secondKey = comparisonKey(second)
+        if firstKey == secondKey { return true }
+        guard comparisonPrefix(first) == comparisonPrefix(second) else { return false }
+        return !hasQuery(firstKey) || !hasQuery(secondKey)
+    }
+
+    private static func hasQuery(_ key: String) -> Bool {
+        !(URLComponents(string: key)?.percentEncodedQueryItems ?? []).isEmpty
     }
 
     /// The host shown on the row's link chip: "www.ikea.com/…" → "ikea.com".

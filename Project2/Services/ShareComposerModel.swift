@@ -312,14 +312,15 @@ final class ShareComposerModel {
     static let duplicateFetchLimit = 200
 
     /// SE-15: an item of the selected list that links to the same product as the shared link or
-    /// the page's canonical URL (owner decisions (b), (d)): equal `ItemLink.comparisonKey`, i.e.
-    /// equal once tracking parameters are removed on both sides. Items of a new list can't match.
+    /// the page's canonical URL (owner decisions (b), (d), (d) amended 2026-12-02):
+    /// `ItemLink.isSameProduct` — equal once tracking parameters are removed on both sides, or the
+    /// product's base page and one of its variants. Items of a new list can't match.
     ///
     /// Stored links keep their tracking parameters, so an `IN` on raw strings can't find them.
-    /// Every link with the same comparison key starts with the same scheme + host + path, so the
-    /// fetch is a `starts(with:)` (SQL LIKE prefix) on `urlString` only (no
+    /// Every link of the same product starts with the same scheme + host + path (without a
+    /// trailing "/"), so the fetch is a `starts(with:)` (SQL LIKE prefix) on `urlString` only (no
     /// relationships), at most `duplicateFetchLimit` items; their pictures stay on disk
-    /// (`.externalStorage`). Keys and the list are compared in memory: a predicate through
+    /// (`.externalStorage`). Links and the list are compared in memory: a predicate through
     /// `group?.list?.uuid` (two optional relationships) threw an Objective-C exception in Core Data.
     private func findDuplicate() {
         guard let list = selectedList else {
@@ -328,7 +329,6 @@ final class ShareComposerModel {
         }
         let listID = list.uuid
         let candidates = payload.duplicateCandidates
-        let keys = Set(candidates.map(ItemLink.comparisonKey))
         // One or two prefixes (shared, canonical); the second repeats the first when there is one.
         let prefixes = candidates.map(ItemLink.comparisonPrefix)
         let first = prefixes[0]
@@ -338,7 +338,7 @@ final class ShareComposerModel {
         descriptor.fetchLimit = Self.duplicateFetchLimit
         let matches = (try? store.context.fetch(descriptor)) ?? []
         duplicateGroupName = matches.lazy
-            .filter { keys.contains(ItemLink.comparisonKey($0.urlString)) }
+            .filter { item in candidates.contains { ItemLink.isSameProduct($0, item.urlString) } }
             .compactMap(\.group)
             .first { $0.list?.uuid == listID }?.name
     }
