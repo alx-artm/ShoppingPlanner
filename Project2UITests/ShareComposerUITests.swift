@@ -138,6 +138,8 @@ final class ShareComposerUITests: XCTestCase {
     // (SE-02a) are rules of `ShareComposerModel`: ShareExtensionTests (M7.6).
 
     /// SE-02a: once the user typed, the late title only reaches the card, not the name.
+    /// The test host sends the title only after the first edit (`TitleAfterEditFetcher`), so
+    /// the order "typed, then title" doesn't depend on the runner's speed.
     @MainActor
     func testLateTitleKeepsAnEditedName() {
         let app = Self.launch(scenario: "urlOnlyEdit")
@@ -160,7 +162,12 @@ final class ShareComposerUITests: XCTestCase {
     func testTextWithLinkOpensTheComposer() {
         let app = Self.launch(scenario: "textWithLink")
         let composer = ShareComposer(app: app).waitUntilShown()
-        XCTAssertEqual(composer.nameField.value as? String, "Look what I found: Linen lamp")
+        // The text name, or already the title: the stub answers after 2 s, and a slow runner
+        // (iPad form sheet) can take longer to show the screen. The text name itself is a unit
+        // test (SE-32, ShareExtensionTests).
+        let named = composer.nameField.value as? String
+        XCTAssertTrue(["Look what I found: Linen lamp", "Preview: slow.example.com"].contains(named ?? ""),
+                      named ?? "nil")
         let titled = NSPredicate(format: "value == %@", "Preview: slow.example.com")
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: titled, object: composer.nameField)],
                                         timeout: uiTimeout), .completed, "the stub title replaces the untouched name")

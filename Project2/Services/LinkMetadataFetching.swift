@@ -85,9 +85,6 @@ struct StubLinkMetadataFetcher: LinkMetadataFetching {
     static let noImageHost = "noimage.example.com"
     /// How long `slow.example.com` takes, so a UI test can see the "loading" state.
     static let slowDelay: Duration = .seconds(2)
-    /// `veryslow.example.com`: long enough for a slow runner to type before the title comes (SE-02a).
-    static let verySlowHost = "veryslow.example.com"
-    static let verySlowDelay: Duration = .seconds(8)
 
     @concurrent
     func fetch(_ url: URL) async throws -> LinkPreview {
@@ -98,9 +95,6 @@ struct StubLinkMetadataFetcher: LinkMetadataFetching {
         case Self.slowHost:
             try await Task.sleep(for: Self.slowDelay)
             return LinkPreview(title: Self.title(for: host), imageData: Self.sampleImageData())
-        case Self.verySlowHost:
-            try await Task.sleep(for: Self.verySlowDelay)
-            return LinkPreview(title: Self.title(for: host), imageData: nil)
         case Self.noImageHost:
             return LinkPreview(title: Self.title(for: host), imageData: nil)
         default:
