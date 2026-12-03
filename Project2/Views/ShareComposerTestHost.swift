@@ -17,7 +17,10 @@ enum ShareComposerScenario: String {
     case appText
     /// Only `https://slow.example.com/x`: the host first, the title after 2 s (SE-02a).
     case urlOnly
-    /// Only `https://veryslow.example.com/x`: the title after 8 s, time to type first (SE-02a).
+    /// Only `https://veryslow.example.com/x`: the title comes only after the user edits the
+    /// name (SE-02a). Not a timer: a slow CI runner took 12+ s from the screen to the first
+    /// key, so an 8 s stub delay let the title replace the untouched name first (nightly
+    /// run 46996619525).
     case urlOnlyEdit
     /// Safari: og:title "KIVIK 3-seat sofa - IKEA", an og:image (stub picture) and a
     /// JSON-LD price of EUR 449.00 (SE-02, SE-02b, SE-07, B3).
@@ -121,13 +124,47 @@ struct ShareComposerTestHost: ViewModifier {
         if scenario == .demo {
             shareDefaults.recordSave(listID: DemoData.renovationListID, groupID: DemoData.furnitureGroupID)
         }
-        return .compose(ShareComposerModel(
+        let fetcher = LinkFetcherKind.current.makeFetcher()
+        let gate = scenario == .urlOnlyEdit ? TitleAfterEditFetcher(base: fetcher) : nil
+        let model = ShareComposerModel(
             payload: payload, store: store, shareDefaults: shareDefaults,
             mainCurrencyCode: settings.mainCurrencyCode,
-            titleFetcher: LinkFetcherKind.current.makeFetcher(),
-            // Longer than the stub's 8 s `veryslow` host, so SE-02a can be checked unhurried;
-            // the 5-second rule itself is a unit test (`ShareComposerTests.titleTimeout`).
-            titleTimeout: .seconds(30),
-            imageLoader: scenario == .demo ? DemoShareImageLoader() : StubShareImageLoader()))
+            titleFetcher: gate ?? fetcher,
+            // `urlOnlyEdit` waits for the user, not for a clock; the 5-second rule itself is a
+            // unit test (`ShareComposerTests.titleTimeout`).
+            titleTimeout: .seconds(60),
+            imageLoader: scenario == .demo ? DemoShareImageLoader() : StubShareImageLoader())
+        if let gate {
+            Task { @MainActor in
+                for await edited in Observations({ model.isNameEdited }) where edited { break }
+                gate.open()
+            }
+        }
+        return .compose(model)
+    }
+}
+
+/// `urlOnlyEdit` (SE-02a): holds the page title back until `open()`, called once the user
+/// has edited the name, so "a title that comes after typing" doesn't depend on how fast
+/// the runner types.
+private final class TitleAfterEditFetcher: LinkMetadataFetching {
+    private let base: any LinkMetadataFetching
+    private let opened: AsyncStream<Void>
+    private let continuation: AsyncStream<Void>.Continuation
+
+    init(base: any LinkMetadataFetching) {
+        self.base = base
+        (opened, continuation) = AsyncStream<Void>.makeStream()
+    }
+
+    func open() {
+        continuation.yield()
+        continuation.finish()
+    }
+
+    func fetch(_ url: URL) async throws -> LinkPreview {
+        for await _ in opened { break }
+        try Task.checkCancellation()
+        return try await base.fetch(url)
     }
 }
