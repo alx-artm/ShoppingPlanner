@@ -74,7 +74,8 @@ final class ShareComposerUITests: XCTestCase {
         app.buttons["share.newListRow"].waitAndTap()
         let newListName = composer.newListName.waitToAppear()
         XCTAssertEqual(newListName.value as? String, "Wishlist")
-        XCTAssertFalse(composer.groupPicker.exists, "a new list has no group to pick")
+        // Spec 14 SE-51: no group to pick, the row names the group Save creates.
+        XCTAssertTrue(composer.groupPicker.waitToAppear().label.contains("Items (new)"), composer.groupPicker.label)
         composer.save.waitAndTap()
         composer.nameField.waitToDisappear()
 
@@ -82,14 +83,14 @@ final class ShareComposerUITests: XCTestCase {
         home.open(row: "Wishlist").itemRow("KIVIK 3-seat sofa").waitToAppear()
     }
 
-    /// SE-05: no active list → name field "Wishlist", no pickers; Save creates list + "Items" + item.
+    /// SE-05: no active list → name field "Wishlist", no list picker; Save creates list + "Items" + item.
     @MainActor
     func testEmptyStoreCreatesAList() {
         let app = Self.launch(scenario: "appText", emptyStore: true)
         let composer = ShareComposer(app: app).waitUntilShown()
         XCTAssertEqual(composer.newListName.waitToAppear().value as? String, "Wishlist")
         XCTAssertFalse(composer.listPicker.exists)
-        XCTAssertFalse(composer.groupPicker.exists)
+        XCTAssertTrue(composer.groupPicker.label.contains("Items (new)"), composer.groupPicker.label) // SE-51
         composer.save.waitAndTap()
         composer.nameField.waitToDisappear()
 
@@ -97,6 +98,44 @@ final class ShareComposerUITests: XCTestCase {
         let list = home.open(row: "Wishlist")
         list.groupHeader("Items").waitToAppear()
         list.itemRow("KIVIK 3-seat sofa").waitToAppear()
+    }
+
+    /// Spec 14 SE-50: the group picker ends with "New Group…"; the app's New Group alert (Add off
+    /// while blank) names a group, the row shows "<name> (new)", Save creates it with the item.
+    /// The rules (normalizing, D2 = A, reset, retry) are unit tests (`ShareComposerTests`).
+    @MainActor
+    func testNewGroupFromThePicker() {
+        let app = Self.launch(scenario: "appText")
+        let composer = ShareComposer(app: app).waitUntilShown()
+        XCTAssertTrue(composer.listPicker.label.contains("Alex"), composer.listPicker.label)
+        composer.groupPicker.waitAndTap()
+        let birthday = app.buttons["share.groupRow.Birthday"].waitToAppear()
+        let newGroup = app.buttons["share.newGroupRow"].waitToAppear()
+        XCTAssertLessThan(birthday.frame.minY, newGroup.frame.minY, "New Group… is the last row")
+        newGroup.tap()
+
+        let alert = app.alerts["New Group"].firstMatch.waitToAppear()
+        let add = alert.buttons["groupName.saveButton"].firstMatch
+        XCTAssertFalse(add.isEnabled, "Add is off for a blank name")
+        // A system alert drops the text field's identifier (like `ListDetailScreen.typeGroupName`).
+        alert.textFields.firstMatch.waitToAppear().typeText("Gifts")
+        XCTAssertTrue(add.isEnabled)
+        add.tap()
+        alert.waitToDisappear()
+
+        XCTAssertTrue(composer.groupPicker.waitToAppear().label.contains("Gifts (new)"), composer.groupPicker.label)
+        attachScreenshot(of: app, named: "composer-new-group")
+        composer.save.waitAndTap()
+        composer.nameField.waitToDisappear()
+
+        // The new group is last, below the seeded ones: scroll until the lazy list builds it.
+        let list = HomeScreen(app: app).waitUntilShown().open(card: "Alex")
+        let gifts = list.groupHeader("Gifts")
+        for _ in 0..<5 where !gifts.exists {
+            app.collectionViews.firstMatch.swipeUp(velocity: .slow)
+        }
+        list.reveal(gifts)
+        list.reveal(list.itemRow("KIVIK 3-seat sofa"))
     }
 
     // MARK: - Safari page (PR 2)

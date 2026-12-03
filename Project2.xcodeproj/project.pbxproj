@@ -129,6 +129,8 @@
 		5FE73D555B5545E699B85E7E /* ShareComposerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE7095B89EB0AFAF1EC1049 /* ShareComposerModel.swift */; };
 		5FE7ECC3FD95D832F0018B46 /* ShareComposerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE7095B89EB0AFAF1EC1049 /* ShareComposerModel.swift */; };
 		5FE78AECCFD98A6F80E44FE4 /* ShareComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE7812A186093A9AEBA28C7 /* ShareComposerView.swift */; };
+		5FE8A15000000000000000A2 /* GroupNameAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE8A15000000000000000A1 /* GroupNameAlert.swift */; };
+		5FE8A15000000000000000A3 /* GroupNameAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE8A15000000000000000A1 /* GroupNameAlert.swift */; };
 		5FE720F1F4AC93DB00DD9B47 /* ShareComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE7812A186093A9AEBA28C7 /* ShareComposerView.swift */; };
 		5FE70ED5D53E6812E3FD1E23 /* ShareComposerTestHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE7A7B5CD6C0F7B2D490068 /* ShareComposerTestHost.swift */; };
 		5FE8A1000000000000000014 /* DemoProductPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE8A1000000000000000013 /* DemoProductPage.swift */; };
@@ -271,6 +273,7 @@
 		5FE77BA850D07CBF5DCF003F /* ShareSignal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareSignal.swift; sourceTree = "<group>"; };
 		5FE7ED2C38FEDBFA84E23EF6 /* ShareInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareInbox.swift; sourceTree = "<group>"; };
 		5FE7095B89EB0AFAF1EC1049 /* ShareComposerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareComposerModel.swift; sourceTree = "<group>"; };
+		5FE8A15000000000000000A1 /* GroupNameAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupNameAlert.swift; sourceTree = "<group>"; };
 		5FE7812A186093A9AEBA28C7 /* ShareComposerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareComposerView.swift; sourceTree = "<group>"; };
 		5FE7A7B5CD6C0F7B2D490068 /* ShareComposerTestHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareComposerTestHost.swift; sourceTree = "<group>"; };
 		5FE8A1000000000000000013 /* DemoProductPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoProductPage.swift; sourceTree = "<group>"; };
@@ -466,6 +469,7 @@
 				5FBAC0DE2F2500010000000F /* InAppBrowser.swift */,
 				5FBAC0DE2F25000100000011 /* LinkThumbnailTile.swift */,
 				5FE7812A186093A9AEBA28C7 /* ShareComposerView.swift */,
+				5FE8A15000000000000000A1 /* GroupNameAlert.swift */,
 				5FE7A7B5CD6C0F7B2D490068 /* ShareComposerTestHost.swift */,
 				5FE8A1000000000000000013 /* DemoProductPage.swift */,
 			);
@@ -761,6 +765,7 @@
 				5FE73D555B5545E699B85E7E /* ShareComposerModel.swift in Sources */,
 				5FE8A1000000000000000005 /* ShareImageLoader.swift in Sources */,
 				5FE78AECCFD98A6F80E44FE4 /* ShareComposerView.swift in Sources */,
+				5FE8A15000000000000000A2 /* GroupNameAlert.swift in Sources */,
 				5FE70ED5D53E6812E3FD1E23 /* ShareComposerTestHost.swift in Sources */,
 				5FE8A1000000000000000014 /* DemoProductPage.swift in Sources */,
 			);
@@ -817,6 +822,7 @@
 				5FE7ECC3FD95D832F0018B46 /* ShareComposerModel.swift in Sources */,
 				5FE8A1000000000000000006 /* ShareImageLoader.swift in Sources */,
 				5FE720F1F4AC93DB00DD9B47 /* ShareComposerView.swift in Sources */,
+				5FE8A15000000000000000A3 /* GroupNameAlert.swift in Sources */,
 				5FC1D0DE2F90000100000003 /* LinkCardMetrics.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

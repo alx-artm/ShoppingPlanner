@@ -70,6 +70,9 @@ struct ShareComposerView: View {
     private enum Field: Hashable { case name, newList, price }
     @FocusState private var focus: Field?
     @Environment(\.locale) private var locale
+    /// The New Group alert of the Group row (SE-51) and the name typed in it.
+    @State private var groupAlert: GroupNameAlert?
+    @State private var groupName = ""
 
     var body: some View {
         NavigationStack {
@@ -163,6 +166,7 @@ struct ShareComposerView: View {
                 }
             }
         }
+        .groupNameAlert($groupAlert, name: $groupName) { _ in model.nameNewGroup(groupName) }
         .task { model.start() }
     }
 
@@ -173,6 +177,7 @@ struct ShareComposerView: View {
         if model.lists.isEmpty {
             // SE-05: no active list → the extension creates one.
             newListField
+            newGroupRow
         } else {
             NavigationLink(value: SharePickerRoute.lists) {
                 LabeledContent("List") {
@@ -186,17 +191,46 @@ struct ShareComposerView: View {
             .accessibilityIdentifier("share.listPicker")
             if model.selectedList == nil {
                 newListField
+                newGroupRow
             } else if model.groups.isEmpty {
-                LabeledContent("Group", value: String(localized: "Items (new)",
-                    comment: "Share Extension: the group that will be created for the item, in a list without groups."))
-                    .accessibilityIdentifier("share.groupPicker")
+                newGroupRow
             } else {
                 NavigationLink(value: SharePickerRoute.groups) {
-                    LabeledContent("Group", value: model.selectedGroup?.name ?? "")
+                    LabeledContent("Group", value: groupTitle)
                 }
                 .accessibilityIdentifier("share.groupPicker")
             }
         }
+    }
+
+    /// The picked group, or "<name> (new)" for the one Save creates (SE-50).
+    private var groupTitle: String {
+        if let name = model.groupToCreate {
+            String(localized: "\(name) (new)",
+                   comment: "Share Extension: the Group row when Save will create this group. The argument is the group's name.")
+        } else {
+            model.selectedGroup?.name ?? ""
+        }
+    }
+
+    /// SE-51: a new list, or a list without groups, has no group to pick. A tap names the
+    /// group Save creates ("Items" until renamed) in the New Group alert, without a picker.
+    private var newGroupRow: some View {
+        Button {
+            groupName = model.newGroupPrefill
+            groupAlert = .new
+        } label: {
+            // The tinted "Group" says the row is a button (no chevron: no picker opens); the
+            // value stays secondary like the other rows.
+            LabeledContent {
+                Text(verbatim: groupTitle).foregroundStyle(.secondary)
+            } label: {
+                Text("Group")
+            }
+        }
+        .accessibilityHint(Text("Names the new group",
+                                comment: "Share Extension: VoiceOver hint of the Group row when Save will create a new group."))
+        .accessibilityIdentifier("share.groupPicker")
     }
 
     private var newListField: some View {
@@ -359,30 +393,50 @@ private struct ShareListPicker: View {
     }
 }
 
-/// The selected list's groups in display order (SE-04).
+/// The selected list's groups in display order (SE-04), then "New Group…" (SE-50).
 private struct ShareGroupPicker: View {
     @Bindable var model: ShareComposerModel
     @Environment(\.dismiss) private var dismiss
+    @State private var groupAlert: GroupNameAlert?
+    @State private var groupName = ""
 
     var body: some View {
-        List(model.groups) { group in
-            Button {
-                model.groupID = group.uuid
-                dismiss()
-            } label: {
-                HStack {
-                    Text(verbatim: group.name).foregroundStyle(.primary)
-                    Spacer()
-                    if model.groupID == group.uuid {
-                        Image(systemName: "checkmark").foregroundStyle(.tint)
+        List {
+            ForEach(model.groups) { group in
+                Button {
+                    model.groupID = group.uuid
+                    dismiss()
+                } label: {
+                    HStack {
+                        Text(verbatim: group.name).foregroundStyle(.primary)
+                        Spacer()
+                        if model.groupID == group.uuid {
+                            Image(systemName: "checkmark").foregroundStyle(.tint)
+                        }
                     }
                 }
+                .accessibilityAddTraits(model.groupID == group.uuid ? .isSelected : [])
+                .accessibilityIdentifier("share.groupRow.\(group.name)")
             }
-            .accessibilityAddTraits(model.groupID == group.uuid ? .isSelected : [])
-            .accessibilityIdentifier("share.groupRow.\(group.name)")
+            Button {
+                groupName = model.newGroupPrefill
+                groupAlert = .new
+            } label: {
+                Label {
+                    Text("New Group…", comment: "Share Extension: last row of the group picker, names a new group created on Save.")
+                } icon: {
+                    Image(systemName: "plus")
+                }
+            }
+            .accessibilityIdentifier("share.newGroupRow")
         }
         .navigationTitle("Group")
         .navigationBarTitleDisplayMode(.inline)
+        // Add closes the picker; Cancel keeps it open and the group as it was (SE-50).
+        .groupNameAlert($groupAlert, name: $groupName) { _ in
+            model.nameNewGroup(groupName)
+            dismiss()
+        }
     }
 }
 
