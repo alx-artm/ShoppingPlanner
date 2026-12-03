@@ -246,17 +246,7 @@ struct ListViewInside: View {
             }
         }
 
-        .alert(nameAlert?.title ?? Text(verbatim: ""), isPresented: Binding(
-            get: { nameAlert != nil },
-            set: { if !$0 { nameAlert = nil } }
-        ), presenting: nameAlert) { alert in
-            TextField("Group name", text: $groupName)
-                .accessibilityIdentifier("groupName.field")
-            Button("Cancel", role: .cancel) {}
-            Button(alert.isNew ? "Add" : "Save") { commitGroupName(alert) }
-                .disabled(PlannerStore.normalizedName(groupName) == nil)
-                .accessibilityIdentifier("groupName.saveButton")
-        }
+        .groupNameAlert($nameAlert, name: $groupName, onCommit: commitGroupName)
 
         .confirmationDialog(
             Text("Delete group and \(groupToDelete?.items?.count ?? 0) items?"),
@@ -914,23 +904,6 @@ private struct RowHighlight: Equatable {
     /// About a second (a UI test can make it longer, see `LaunchConfiguration`).
     static var duration: Duration {
         LaunchConfiguration.rowHighlightDurationOverride ?? .seconds(1)
-    }
-}
-
-/// New Group or Rename: the same alert with a text field.
-private enum GroupNameAlert {
-    case new
-    case rename(GroupModel)
-
-    var isNew: Bool {
-        if case .new = self { true } else { false }
-    }
-
-    var title: Text {
-        switch self {
-        case .new: Text("New Group")
-        case .rename: Text("Rename Group")
-        }
     }
 }
 

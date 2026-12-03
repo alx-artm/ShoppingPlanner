@@ -480,6 +480,181 @@ final class ShareComposerTests {
         #expect(try fixture.count(ItemModel.self) == items0)
         #expect(shareDefaults.lastListID == lists.second.uuid)
     }
+
+    // MARK: New group (spec 14 §1.5)
+
+    @Test("SE-50/SE-52 a named group is created on Save, last in the list, with the item; the next default")
+    func newGroupInList() throws {
+        let lists = makeLists()
+        fixture.store.createGroup(name: "A", in: lists.pinned)
+        fixture.store.createGroup(name: "B", in: lists.pinned)
+        let composer = try model()
+        #expect(composer.groupID != nil)
+        #expect(composer.newGroupPrefill == "") // the picker's alert starts empty, like the app's
+        let groups0 = try fixture.count(GroupModel.self)
+
+        composer.nameNewGroup("  Bath   room ")
+        #expect(composer.groupID == nil)
+        #expect(composer.pendingGroupName == "Bath room")
+        #expect(composer.groupToCreate == "Bath room")
+        #expect(composer.newGroupPrefill == "Bath room")
+        #expect(try fixture.count(GroupModel.self) == groups0) // nothing before Save
+
+        let item = try #require(composer.save())
+        let group = try #require(item.group)
+        #expect(try fixture.count(GroupModel.self) == groups0 + 1)
+        #expect(group.name == "Bath room")
+        #expect(group.list === lists.pinned)
+        #expect(lists.pinned.sortedGroups.map(\.name) == ["A", "B", "Bath room"])
+        #expect(shareDefaults.lastListID == lists.pinned.uuid)
+        #expect(shareDefaults.lastGroupID(in: lists.pinned.uuid) == group.uuid)
+        #expect(try model().groupID == group.uuid)
+    }
+
+    @Test("SE-52 D2 = A: a name a group of the list already has picks that group, no duplicate",
+          arguments: ["Living room", "living ROOM", "  Living   room "])
+    func newGroupNameExists(_ typed: String) throws {
+        let lists = makeLists()
+        fixture.store.createGroup(name: "Kitchen", in: lists.pinned)
+        let living = fixture.store.createGroup(name: "Living room", in: lists.pinned)
+        let composer = try model()
+        let groups0 = try fixture.count(GroupModel.self)
+
+        composer.nameNewGroup(typed)
+        #expect(composer.groupID == living.uuid) // picked at once: no "(new)" in the row
+        #expect(composer.pendingGroupName == nil)
+        #expect(composer.groupToCreate == nil)
+        #expect(try #require(composer.save()).group === living)
+        #expect(try fixture.count(GroupModel.self) == groups0)
+    }
+
+    @Test("SE-52 D2 = A also at Save: the new list's group a failed Save made is matched by name")
+    func newGroupMatchedAtSave() throws {
+        let lists = makeLists()
+        let composer = try model()
+        composer.destination = .list(lists.first.uuid) // no groups
+        composer.nameNewGroup("Gifts")
+        let first = composer.resolveDestination()
+        composer.nameNewGroup("GIFTS")
+        let retry = composer.resolveDestination()
+        #expect(retry.group === first.group)
+        #expect(lists.first.groups?.count == 1)
+        #expect(first.group.name == "Gifts")
+    }
+
+    @Test("SE-50 a blank name changes nothing; picking a group drops the named one")
+    func newGroupBlankAndPick() throws {
+        let lists = makeLists()
+        let a = fixture.store.createGroup(name: "A", in: lists.pinned)
+        let composer = try model()
+        composer.nameNewGroup(" \n ")
+        #expect(composer.groupID == a.uuid)
+        #expect(composer.pendingGroupName == nil)
+
+        composer.nameNewGroup("New")
+        #expect(composer.pendingGroupName == "New")
+        composer.groupID = a.uuid // the picker
+        #expect(composer.pendingGroupName == nil)
+        #expect(composer.groupToCreate == nil)
+    }
+
+    @Test("SE-51 a list without groups and a new list: \"Items\" until named, the alert starts with it")
+    func newGroupWithoutGroups() throws {
+        let composer = try model(text: "Lamp - IKEA")
+        #expect(composer.destination == .newList)
+        #expect(composer.groupToCreate == items)
+        #expect(composer.newGroupPrefill == items)
+        composer.nameNewGroup("Bathroom")
+        #expect(composer.groupToCreate == "Bathroom")
+        #expect(composer.newGroupPrefill == "Bathroom")
+
+        let item = try #require(composer.save())
+        let list = try #require(item.parentList)
+        #expect(try fixture.count(ListModel.self) == 1)
+        #expect(list.groups?.map(\.name) == ["Bathroom"])
+        #expect(item.group?.name == "Bathroom")
+        #expect(shareDefaults.lastGroupID(in: list.uuid) == item.group?.uuid)
+    }
+
+    @Test("SE-53 changing the list drops the named group: the other list gets its own default")
+    func newGroupResetOnListChange() throws {
+        let lists = makeLists()
+        let a = fixture.store.createGroup(name: "A", in: lists.pinned)
+        let composer = try model()
+        composer.nameNewGroup("Bathroom")
+        composer.destination = .list(lists.second.uuid) // no groups
+        #expect(composer.pendingGroupName == nil)
+        #expect(composer.groupToCreate == items)
+        composer.destination = .newList
+        #expect(composer.groupToCreate == items)
+        composer.nameNewGroup("Gifts")
+        composer.destination = .list(lists.pinned.uuid)
+        #expect(composer.pendingGroupName == nil)
+        #expect(composer.groupID == a.uuid)
+        #expect(try #require(composer.save()).group === a)
+    }
+
+    @Test("SE-53 a retry after a failed Save reuses the list and group it created, with the latest names")
+    func newGroupRetry() throws {
+        _ = makeLists()
+        let composer = try model()
+        composer.destination = .newList
+        composer.newListName = "Bath"
+        composer.nameNewGroup("Tiles")
+        let lists0 = try fixture.count(ListModel.self), groups0 = try fixture.count(GroupModel.self)
+
+        let first = composer.resolveDestination() // the item write then failed
+        composer.newListName = "Bathroom"
+        composer.nameNewGroup("Tiles and grout")
+        let retry = composer.resolveDestination()
+
+        #expect(retry.list === first.list)
+        #expect(retry.group === first.group)
+        #expect(try fixture.count(ListModel.self) == lists0 + 1)
+        #expect(try fixture.count(GroupModel.self) == groups0 + 1)
+        #expect(retry.list.name == "Bathroom")
+        #expect(retry.group.name == "Tiles and grout")
+    }
+}
+
+@Suite("Share Extension: new group name (SE-52, D2 = A)", .tags(.shareExtension))
+struct ShareGroupNameTests {
+    @Test("normalized: trimmed, inner runs of whitespace made one space, blank is nil", arguments: [
+        ("Bathroom", "Bathroom"),
+        ("  Bathroom  ", "Bathroom"),
+        ("Bath   room", "Bath room"),
+        ("Bath\t\nroom", "Bath room"),
+        ("Ванная  комната ", "Ванная комната"),
+        ("", nil),
+        ("   ", nil),
+        (" \n\t ", nil),
+    ] as [(String, String?)])
+    func normalized(_ raw: String, _ expected: String?) {
+        #expect(ShareGroupName.normalized(raw) == expected)
+    }
+
+    @Test("isSame: equal once normalized, ignoring case; a blank name matches nothing", arguments: [
+        ("Living room", "Living room", true),
+        ("Living room", "living ROOM", true),
+        (" Living  room ", "Living room", true),
+        ("ВАННАЯ", "ванная", true),
+        ("Living room", "Livingroom", false),
+        ("Living room", "Living room 2", false),
+        ("", "", false),
+        ("  ", "", false),
+    ])
+    func isSame(_ lhs: String, _ rhs: String, _ expected: Bool) {
+        #expect(ShareGroupName.isSame(lhs, rhs) == expected)
+        #expect(ShareGroupName.isSame(rhs, lhs) == expected)
+    }
+
+    @Test("match: the first group in display order with the name, else nil")
+    func match() {
+        let groups = ["Kitchen", "Bath", "bath"]
+        #expect(ShareGroupName.match("BATH", in: groups, name: { $0 }) == "Bath")
+        #expect(ShareGroupName.match("Hall", in: groups, name: { $0 }) == nil)
+        #expect(ShareGroupName.match("Kitchen", in: [String](), name: { $0 }) == nil)
+    }
 }
 
 // MARK: - Extension store and the app's inbox

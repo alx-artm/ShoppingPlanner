@@ -26,6 +26,17 @@
     "%@ %@" : {
       "shouldTranslate" : false
     },
+    "%@ (new)" : {
+      "comment" : "Share Extension: the Group row when Save will create this group. The argument is the group's name.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (новая)"
+          }
+        }
+      }
+    },
     "%@ %@ · %@ %@" : {
       "shouldTranslate" : false
     },
@@ -1455,17 +1466,6 @@
         }
       }
     },
-    "Items (new)" : {
-      "comment" : "Share Extension: the group that will be created for the item, in a list without groups.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Товары (новая)"
-          }
-        }
-      }
-    },
     "Leave a Tip" : {
       "localizations" : {
         "ru" : {
@@ -1750,6 +1750,17 @@
         }
       }
     },
+    "Names the new group" : {
+      "comment" : "Share Extension: VoiceOver hint of the Group row when Save will create a new group.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Задаёт название новой группы"
+          }
+        }
+      }
+    },
     "New from Template" : {
       "comment" : "Home ⋯ menu: opens the template picker to create a list.",
       "localizations" : {
@@ -1768,6 +1779,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Новая группа"
+          }
+        }
+      }
+    },
+    "New Group…" : {
+      "comment" : "Share Extension: last row of the group picker, names a new group created on Save.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новая группа…"
           }
         }
       }

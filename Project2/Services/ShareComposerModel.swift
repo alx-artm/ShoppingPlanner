@@ -16,6 +16,10 @@
 //  Release 1.0.1 (spec 14 §4): `dataNote` says when the page data didn't come — no price on a
 //  Safari page (SE-56), or another app sent only the link (SE-59); the rule is `ShareDataNote`.
 //
+//  Release 1.0.1 (spec 14 §1.5): a new group, named in the composer and created on Save
+//  (`pendingGroupName`, SE-50…SE-53). A name that a group of the list already has picks that
+//  group (owner decision D2 = A); the rule is `ShareGroupName`.
+//
 
 import CoreGraphics
 import Foundation
@@ -46,8 +50,16 @@ final class ShareComposerModel {
             findDuplicate() // SE-15
         }
     }
-    /// `nil`: "Items (new)", created on Save (LD-05a).
-    var groupID: UUID?
+    /// The picked group of the selected list. `nil`: Save creates `groupToCreate` (LD-05a, SE-52).
+    var groupID: UUID? {
+        didSet {
+            // Picking an existing group drops a named new one (SE-50).
+            if groupID != nil { pendingGroupName = nil }
+        }
+    }
+    /// A group the user named (SE-50, SE-51), created on Save; normalized, never blank.
+    /// Reset when the list changes (SE-53).
+    private(set) var pendingGroupName: String?
     /// The new list's name; blank becomes "Untitled list" on Save (SE-05).
     var newListName = String(localized: "Wishlist", comment: "Prefilled name of the list the Share Extension creates.")
 
@@ -155,6 +167,24 @@ final class ShareComposerModel {
         groups.first { $0.uuid == groupID }
     }
 
+    /// The name of the group Save will create, for "<name> (new)"; `nil` when an existing
+    /// group is picked. Without a picked or named group it is "Items" (LD-05a).
+    var groupToCreate: String? {
+        if selectedGroup != nil { return nil }
+        return pendingGroupName ?? Self.defaultGroupName
+    }
+
+    /// What the New Group alert starts with: the named group, else "Items" when the list has no
+    /// group to pick (SE-51), else empty like the app's alert (LD-01).
+    var newGroupPrefill: String {
+        pendingGroupName ?? (groups.isEmpty ? Self.defaultGroupName : "")
+    }
+
+    /// The group created for an item when the user didn't name one (LD-05a).
+    static var defaultGroupName: String {
+        String(localized: "Items", comment: "Name of the group created for the first item of a list without groups.")
+    }
+
     /// What the page price means for the selected list (SE-07).
     var priceSuggestion: SharePrice.Suggestion {
         SharePrice.suggestion(for: pagePrice, listCurrency: currencyCode)
@@ -191,6 +221,19 @@ final class ShareComposerModel {
     func editPrice(_ text: String) {
         priceText = text
         isPriceEdited = true
+    }
+
+    /// The user named a new group in the alert (SE-50, SE-51). A group of the selected list with
+    /// the same name is picked instead, so Save adds no duplicate (D2 = A). A blank name changes
+    /// nothing (the alert's Add is off for it anyway).
+    func nameNewGroup(_ raw: String) {
+        guard let name = ShareGroupName.normalized(raw) else { return }
+        if let existing = ShareGroupName.match(name, in: groups, name: \.name) {
+            groupID = existing.uuid
+        } else {
+            groupID = nil
+            pendingGroupName = name
+        }
     }
 
     /// Starts what loads after the first frame: the page title (B2) and the picture (B3).
@@ -309,13 +352,20 @@ final class ShareComposerModel {
         let group: GroupModel
         if let selectedGroup {
             group = selectedGroup
-        } else if let unsavedGroup, unsavedGroup.list?.uuid == list.uuid {
-            group = unsavedGroup
         } else {
-            group = store.createGroup(
-                name: String(localized: "Items", comment: "Name of the group created for the first item of a list without groups."),
-                in: list)
-            unsavedGroup = group
+            let wanted = groupToCreate ?? Self.defaultGroupName
+            if let existing = ShareGroupName.match(wanted, in: list.sortedGroups, name: \.name) {
+                // D2 = A: a group with this name is reused, never duplicated (SE-52). This also
+                // finds the group a failed Save created under the same name (SE-53).
+                group = existing
+            } else if let unsavedGroup, unsavedGroup.list?.uuid == list.uuid {
+                // A retry after the user renamed the new group: the same group, the new name.
+                store.renameGroup(unsavedGroup, to: wanted)
+                group = unsavedGroup
+            } else {
+                group = store.createGroup(name: wanted, in: list)
+                unsavedGroup = group
+            }
         }
         return (list, group)
     }
@@ -367,6 +417,8 @@ final class ShareComposerModel {
     }
 
     private func loadGroups() {
+        // SE-53: a named group belongs to the list it was named in.
+        pendingGroupName = nil
         guard let list = selectedList else {
             groups = []
             groupID = nil
@@ -389,6 +441,27 @@ final class ShareComposerModel {
         descriptor.fetchLimit = 1
         descriptor.propertiesToFetch = [\.createdAt]
         return (try? store.context.fetch(descriptor))?.first?.createdAt
+    }
+}
+
+/// The name rules of a group named in the composer (spec 14 SE-52, owner decision D2 = A).
+/// Pure, so the table of cases is a unit test.
+enum ShareGroupName {
+    /// Trimmed, with every run of spaces, tabs or line breaks made one space; `nil` if blank.
+    static func normalized(_ raw: String) -> String? {
+        let words = raw.split(whereSeparator: { $0.isWhitespace || $0.isNewline })
+        return words.isEmpty ? nil : words.joined(separator: " ")
+    }
+
+    /// Whether two names name the same group: equal once normalized, ignoring case.
+    static func isSame(_ lhs: String, _ rhs: String) -> Bool {
+        guard let lhs = normalized(lhs), let rhs = normalized(rhs) else { return false }
+        return lhs.compare(rhs, options: .caseInsensitive) == .orderedSame
+    }
+
+    /// The first group (in the given order) that has this name, or `nil`.
+    static func match<Group>(_ name: String, in groups: [Group], name groupName: (Group) -> String) -> Group? {
+        groups.first { isSame(groupName($0), name) }
     }
 }
 
