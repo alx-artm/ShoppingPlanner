@@ -138,8 +138,8 @@ struct HomeView: View {
             if !canReorder { editMode = .inactive }
         }
         // HM-50, HM-51: once here, not per tile, so one opening plays one haptic; the system
-        // skips it when System Haptics are off.
-        .sensoryFeedback(.impact, trigger: tileMenuOpenings)
+        // skips it when System Haptics are off. HM-54: the feedback is `HomeHaptics.tileMenu`.
+        .sensoryFeedback(HomeHaptics.current, trigger: tileMenuOpenings)
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .newList(let draft):
