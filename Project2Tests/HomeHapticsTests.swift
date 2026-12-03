@@ -15,7 +15,7 @@ import Testing
 struct HomeHapticsTests {
     @Test("The tile menu plays the chosen feedback (HM-54)")
     func tileMenuIsTheChosenFeedback() {
-        #expect(HomeHaptics.tileMenu == .impact)
+        #expect(HomeHaptics.tileMenu == .sensory(.impact))
     }
 
     @Test("Without the argument, the chosen feedback plays")
@@ -23,21 +23,31 @@ struct HomeHapticsTests {
         #expect(HomeHaptics.tileMenu(arguments: ["Project2"]) == HomeHaptics.tileMenu)
     }
 
-    @Test("Each variant 0…4 selects its candidate of §3.2",
-          arguments: zip(0...4, [SensoryFeedback.impact,
-                                 .impact(weight: .medium, intensity: 1.0),
-                                 .impact(weight: .heavy, intensity: 0.8),
-                                 .impact(flexibility: .rigid, intensity: 1.0),
-                                 .impact(flexibility: .solid, intensity: 1.0)]))
-    func variant(index: Int, expected: SensoryFeedback) {
+    @Test("Each variant 0…8 selects its candidate (§3.2 and the UIKit generators)",
+          arguments: zip(0...8, [TileHaptic.sensory(.impact),
+                                 .sensory(.impact(weight: .medium, intensity: 1.0)),
+                                 .sensory(.impact(weight: .heavy, intensity: 0.8)),
+                                 .sensory(.impact(flexibility: .rigid, intensity: 1.0)),
+                                 .sensory(.impact(flexibility: .solid, intensity: 1.0)),
+                                 .impactGenerator(.medium, intensity: 1.0, prepares: true),
+                                 .impactGenerator(.heavy, intensity: 1.0, prepares: true),
+                                 .impactGenerator(.rigid, intensity: 1.0, prepares: true),
+                                 .impactGenerator(.medium, intensity: 1.0, prepares: false)]))
+    func variant(index: Int, expected: TileHaptic) {
         let arguments = ["Project2", HomeHaptics.variantArgument, String(index)]
         #expect(HomeHaptics.tileMenu(arguments: arguments) == expected)
+    }
+
+    @Test("Only a SensoryFeedback candidate plays through .sensoryFeedback")
+    func sensoryFeedbackOnlyForSensoryCandidates() {
+        #expect(TileHaptic.sensory(.impact).sensoryFeedback == .impact)
+        #expect(TileHaptic.impactGenerator(.rigid, intensity: 1.0, prepares: true).sensoryFeedback == nil)
     }
 
     @Test("A missing, non-numeric or out-of-range value falls back to the chosen feedback",
           arguments: [[HomeHaptics.variantArgument],
                       [HomeHaptics.variantArgument, "heavy"],
-                      [HomeHaptics.variantArgument, "5"],
+                      [HomeHaptics.variantArgument, "9"],
                       [HomeHaptics.variantArgument, "-1"]])
     func invalidValue(arguments: [String]) {
         #expect(HomeHaptics.tileMenu(arguments: arguments) == HomeHaptics.tileMenu)

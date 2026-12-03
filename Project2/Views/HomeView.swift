@@ -44,6 +44,8 @@ struct HomeView: View {
     @State private var listToDelete: ListModel?
     /// Counts tile menus opened, so each opening plays one haptic (HM-50).
     @State private var tileMenuOpenings = 0
+    /// Plays the tile haptic when it is a UIKit generator (`HomeHaptics.current`).
+    @State private var tileHapticPlayer = TileHapticPlayer()
     /// How long a press on a tile lasts before its menu opens (HM-50, measured, see `tile(_:)`).
     private static let tileMenuPressDuration = 0.42
 
@@ -138,8 +140,9 @@ struct HomeView: View {
             if !canReorder { editMode = .inactive }
         }
         // HM-50, HM-51: once here, not per tile, so one opening plays one haptic; the system
-        // skips it when System Haptics are off. HM-54: the feedback is `HomeHaptics.tileMenu`.
-        .sensoryFeedback(HomeHaptics.current, trigger: tileMenuOpenings)
+        // skips it when System Haptics are off. HM-54: the feedback is `HomeHaptics.tileMenu`; when it
+        // is a UIKit generator, `tileHapticPlayer` plays it instead and this plays nothing.
+        .sensoryFeedback(trigger: tileMenuOpenings) { _, _ in HomeHaptics.current.sensoryFeedback }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .newList(let draft):
@@ -214,9 +217,13 @@ struct HomeView: View {
         // "opened" moment, so a long press of the same length marks it: on iOS 26.5 and 27.2 the
         // menu opens after a press of 0.42–0.43 s (measured with XCUITest, 0.41 s: no menu and no
         // haptic, 0.43 s: menu and one haptic). A tap never reaches the minimum duration.
-        .simultaneousGesture(LongPressGesture(minimumDuration: Self.tileMenuPressDuration).onEnded { _ in
-            tileMenuOpenings += 1
-        })
+        // `onChanged` fires when the press begins: a UIKit generator is prepared there.
+        .simultaneousGesture(LongPressGesture(minimumDuration: Self.tileMenuPressDuration)
+            .onChanged { _ in tileHapticPlayer.pressBegan(HomeHaptics.current) }
+            .onEnded { _ in
+                tileMenuOpenings += 1
+                tileHapticPlayer.menuOpened(HomeHaptics.current)
+            })
         .accessibilityLabel(Text(verbatim: accessibilityLabel(of: list)))
         .accessibilityAddTraits(navigation.isSelected(list) ? .isSelected : [])
         .accessibilityIdentifier("home.listCard.\(list.name)")
