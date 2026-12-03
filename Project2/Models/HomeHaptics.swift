@@ -22,27 +22,33 @@ enum HomeHaptics {
 }
 
 /// Plays `HomeHaptics.tileMenu`. `prepare()` when the press begins wakes the Taptic Engine up,
-/// so the impact at the menu's opening, 0.42 s later, comes on time and at full strength.
+/// so the impact at the menu's opening, ~0.2 s later, comes on time and at full strength.
 /// UIKit generators play nothing when System Haptics are off (HM-51).
+///
+/// One generator for the app, made on the first press. It is not view state: a view's `init`
+/// never builds one, and a launch without a press (the unit-test host) never creates it. The
+/// press start comes from the tile's button style, not from a gesture, so nothing competes
+/// with the `Menu`'s own tap (`TileButtonStyle` in HomeView.swift).
 @MainActor
-final class TileHapticPlayer {
-    private let haptic: TileHaptic
+enum TileHapticPlayer {
+    private static var generator: UIImpactFeedbackGenerator?
+
     // `init(style:)` is marked "to be deprecated" in favour of `init(style:view:)`, which
     // needs a UIView that SwiftUI does not give here (spec 14 §3, DECISIONS Р-37).
-    private let generator: UIImpactFeedbackGenerator
-
-    init(haptic: TileHaptic = HomeHaptics.tileMenu) {
-        self.haptic = haptic
-        generator = UIImpactFeedbackGenerator(style: haptic.style)
+    private static var tileGenerator: UIImpactFeedbackGenerator {
+        if let generator { return generator }
+        let created = UIImpactFeedbackGenerator(style: HomeHaptics.tileMenu.style)
+        generator = created
+        return created
     }
 
     /// The press on a tile began: the menu may open soon.
-    func pressBegan() {
-        generator.prepare()
+    static func pressBegan() {
+        tileGenerator.prepare()
     }
 
     /// The menu opened: one impact per opening (HM-50).
-    func menuOpened() {
-        generator.impactOccurred(intensity: haptic.intensity)
+    static func menuOpened() {
+        tileGenerator.impactOccurred(intensity: HomeHaptics.tileMenu.intensity)
     }
 }
