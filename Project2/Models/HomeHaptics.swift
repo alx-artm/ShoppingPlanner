@@ -7,87 +7,42 @@
 //  Home plays this one by hand to match the system haptic of the rows' context menu.
 //
 
-import SwiftUI
 import UIKit
 
-/// One way to play the tile menu's haptic: a SwiftUI `SensoryFeedback`, or a UIKit impact
-/// generator that can be warmed up with `prepare()` when the press begins.
-enum TileHaptic: Equatable {
-    case sensory(SensoryFeedback)
-    case impactGenerator(UIImpactFeedbackGenerator.FeedbackStyle, intensity: Double, prepares: Bool)
-
-    /// What `.sensoryFeedback` plays; `nil` when a UIKit generator plays instead.
-    var sensoryFeedback: SensoryFeedback? {
-        if case .sensory(let feedback) = self { feedback } else { nil }
-    }
+/// A UIKit impact: style and intensity of `UIImpactFeedbackGenerator`.
+struct TileHaptic: Equatable {
+    let style: UIImpactFeedbackGenerator.FeedbackStyle
+    let intensity: Double
 }
 
 enum HomeHaptics {
-    /// HM-54: the tile menu's haptic. Chosen on a device with the protocol of spec 14 §3.3;
-    /// a unit test pins it, so change the test together with it.
-    static let tileMenu: TileHaptic = .sensory(.impact)
-
-    /// What Home plays: `tileMenu`, or in a Debug build the candidate picked with
-    /// `-HMTileHapticVariant <0…8>`.
-    static var current: TileHaptic {
-        #if DEBUG
-        tileMenu(arguments: ProcessInfo.processInfo.arguments)
-        #else
-        tileMenu
-        #endif
-    }
-
-    #if DEBUG
-    // Debug only, and only while the owner compares the candidates on an iPhone (spec 14 §3.3,
-    // the Simulator plays no haptics). Remove before merging; Release never has it (HM-56).
-
-    /// Xcode → Edit Scheme → Run → Arguments: `-HMTileHapticVariant 2`.
-    static let variantArgument = "-HMTileHapticVariant"
-
-    /// The candidates V0…V4 of spec 14 §3.2 and the UIKit ones V5…V8, by index.
-    static let candidates: [TileHaptic] = [
-        .sensory(.impact),                                      // V0: the 1.0 haptic (control)
-        .sensory(.impact(weight: .medium, intensity: 1.0)),     // V1
-        .sensory(.impact(weight: .heavy, intensity: 0.8)),      // V2
-        .sensory(.impact(flexibility: .rigid, intensity: 1.0)), // V3
-        .sensory(.impact(flexibility: .solid, intensity: 1.0)), // V4
-        .impactGenerator(.medium, intensity: 1.0, prepares: true),  // V5
-        .impactGenerator(.heavy, intensity: 1.0, prepares: true),   // V6
-        .impactGenerator(.rigid, intensity: 1.0, prepares: true),   // V7
-        .impactGenerator(.medium, intensity: 1.0, prepares: false), // V8: V5 without prepare()
-    ]
-
-    /// The candidate after `variantArgument`, or `tileMenu` without one or with a value
-    /// outside 0…8.
-    static func tileMenu(arguments: [String]) -> TileHaptic {
-        guard let index = arguments.firstIndex(of: variantArgument),
-              arguments.indices.contains(index + 1),
-              let variant = Int(arguments[index + 1]),
-              candidates.indices.contains(variant) else { return tileMenu }
-        return candidates[variant]
-    }
-    #endif
+    /// HM-54: the tile menu's haptic. The owner chose it on an iPhone on 2026-12-03 (spec 14
+    /// §3.3, V6) over every `SensoryFeedback`; a unit test pins it, so change the test with it.
+    static let tileMenu = TileHaptic(style: .heavy, intensity: 1.0)
 }
 
-/// Plays a `TileHaptic.impactGenerator`: warms the Taptic Engine up when the press begins,
-/// so the impact at the menu's opening comes on time and at full strength.
+/// Plays `HomeHaptics.tileMenu`. `prepare()` when the press begins wakes the Taptic Engine up,
+/// so the impact at the menu's opening, 0.42 s later, comes on time and at full strength.
+/// UIKit generators play nothing when System Haptics are off (HM-51).
 @MainActor
 final class TileHapticPlayer {
-    private var generator: UIImpactFeedbackGenerator?
+    private let haptic: TileHaptic
+    // `init(style:)` is marked "to be deprecated" in favour of `init(style:view:)`, which
+    // needs a UIView that SwiftUI does not give here (spec 14 §3, DECISIONS Р-37).
+    private let generator: UIImpactFeedbackGenerator
 
-    /// The press on a tile began: the menu may open in 0.42 s.
-    func pressBegan(_ haptic: TileHaptic) {
-        guard case .impactGenerator(let style, _, true) = haptic else { return }
-        let generator = UIImpactFeedbackGenerator(style: style)
-        generator.prepare()
-        self.generator = generator
+    init(haptic: TileHaptic = HomeHaptics.tileMenu) {
+        self.haptic = haptic
+        generator = UIImpactFeedbackGenerator(style: haptic.style)
     }
 
-    /// The menu opened: plays the impact, with the generator prepared at the press if any.
-    func menuOpened(_ haptic: TileHaptic) {
-        guard case .impactGenerator(let style, let intensity, _) = haptic else { return }
-        let generator = self.generator ?? UIImpactFeedbackGenerator(style: style)
-        generator.impactOccurred(intensity: intensity)
-        self.generator = nil
+    /// The press on a tile began: the menu may open soon.
+    func pressBegan() {
+        generator.prepare()
+    }
+
+    /// The menu opened: one impact per opening (HM-50).
+    func menuOpened() {
+        generator.impactOccurred(intensity: haptic.intensity)
     }
 }
