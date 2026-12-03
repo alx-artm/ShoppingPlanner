@@ -133,6 +133,52 @@ final class ShareComposerUITests: XCTestCase {
         XCTAssertEqual(thumb.value as? String, "Picture", "the picture was saved with the item")
     }
 
+    // MARK: - Data notes (spec 14 §4, release 1.0.1)
+    // The rules (which note, when) are unit tests: ShareDataNoteTests. These two check the
+    // screen: where each note shows and that it follows the field / the title lookup.
+
+    /// SE-57: Safari sent a page without a readable price: the note under "Price" (no
+    /// error), gone with a digit, back when the field is cleared; Save still works.
+    @MainActor
+    func testPriceNotFoundNoteFollowsThePriceField() {
+        let app = Self.launch(scenario: "safariNoPrice")
+        let composer = ShareComposer(app: app).waitUntilShown()
+        XCTAssertEqual(composer.noPriceHint.waitToAppear().label, "Price not found on this page — enter it yourself.")
+        XCTAssertFalse(composer.priceError.exists)
+        XCTAssertFalse(composer.pagePriceHint.exists)
+        attachScreenshot(of: app, named: "composer-no-price")
+
+        composer.priceField.tap()
+        app.typeNumber("9", into: composer.priceField)
+        composer.noPriceHint.waitToDisappear()
+        app.typeNumber(XCUIKeyboardKey.delete.rawValue, into: composer.priceField)
+        composer.noPriceHint.waitToAppear()
+        app.dismissNumberPadPopover()
+        XCTAssertTrue(composer.save.isEnabled, "the note never blocks Save")
+        composer.save.tap()
+        composer.nameField.waitToDisappear()
+    }
+
+    /// SE-60 (D7 = Z-C): an app sent only the link and the title lookup answers without a
+    /// title after 1 s: "open this page in Safari" under the link card; Save still works.
+    /// "No note before the answer" and "no note when a title comes" are unit tests: checking
+    /// an absence before a 1 s answer would race a slow runner (see `testLateTitleKeepsAnEditedName`).
+    @MainActor
+    func testOpenInSafariNoteWhenTheAppSentNoData() {
+        let app = Self.launch(scenario: "urlOnlyNoTitle")
+        let composer = ShareComposer(app: app).waitUntilShown()
+        XCTAssertEqual(composer.nameField.value as? String, "notitle.example.com")
+        let note = composer.openInSafariHint.waitToAppear()
+        XCTAssertTrue(note.label.contains("open this page in Safari"), note.label)
+        XCTAssertLessThanOrEqual(composer.linkCard.frame.maxY, note.frame.minY, "under the link card")
+        attachScreenshot(of: app, named: "composer-open-in-safari")
+        composer.save.waitAndTap()
+        composer.nameField.waitToDisappear()
+
+        let list = HomeScreen(app: app).waitUntilShown().open(card: "Alex")
+        list.itemRow("notitle.example.com").waitToAppear()
+    }
+
     // MARK: - Name
     // Price validation (SE-06), Cancel (SE-09b) and a late title replacing an untouched name
     // (SE-02a) are rules of `ShareComposerModel`: ShareExtensionTests (M7.6).
@@ -271,6 +317,8 @@ private struct ShareComposer {
     var priceSymbol: XCUIElement { app.staticTexts["share.priceField.symbol"].firstMatch }
     var priceError: XCUIElement { app.staticTexts["share.priceError"].firstMatch }
     var pagePriceHint: XCUIElement { app.staticTexts["share.pagePriceHint"].firstMatch }
+    var noPriceHint: XCUIElement { app.staticTexts["share.noPriceHint"].firstMatch }
+    var openInSafariHint: XCUIElement { app.staticTexts["share.openInSafariHint"].firstMatch }
     var mustHaveToggle: XCUIElement { app.switches["share.mustHaveToggle"].firstMatch }
     var linkCard: XCUIElement { app.descendants(matching: .any)["share.linkCard"].firstMatch }
     var save: XCUIElement { app.buttons["share.saveButton"].firstMatch }

@@ -77,6 +77,18 @@ struct ShareComposerView: View {
                 Form {
                     Section {
                         ShareLinkCard(title: model.pageTitle, host: model.payload.host, image: model.cardImage)
+                    } footer: {
+                        // SE-60 (D7 = Z-C): the app sent only the link and no title came. Text only:
+                        // an extension can't open Safari.
+                        if model.dataNote == .openInSafari {
+                            Label {
+                                Text("Couldn't load details from the app. For the name, picture and price, open this page in Safari and share it from there.",
+                                     comment: "Share Extension: under the link card when another app sent only a link and the page's title couldn't be loaded.")
+                                    .accessibilityIdentifier("share.openInSafariHint")
+                            } icon: {
+                                Image(systemName: "safari")
+                            }
+                        }
                     }
                     Section("Name") {
                         TextField("Item name", text: Binding(get: { model.name }, set: { model.editName($0) }),
@@ -224,6 +236,11 @@ struct ShareComposerView: View {
             } else if let hint = model.pagePriceHint {
                 Text(verbatim: hint)
                     .accessibilityIdentifier("share.pagePriceHint")
+            } else if model.dataNote == .notFound {
+                // SE-57: a note, not an error: secondary like the page price, no icon.
+                Text("Price not found on this page — enter it yourself.",
+                     comment: "Share Extension: under the price field when Safari sent the page but its price couldn't be read.")
+                    .accessibilityIdentifier("share.noPriceHint")
             }
         }
         .id(Field.price)

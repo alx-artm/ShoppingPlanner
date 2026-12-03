@@ -83,6 +83,10 @@ struct StubLinkMetadataFetcher: LinkMetadataFetching {
     static let failHost = "fail.example.com"
     static let slowHost = "slow.example.com"
     static let noImageHost = "noimage.example.com"
+    /// Answers without a title after `noTitleDelay`, like a shop that refuses non-browser
+    /// requests (spec 14 SE-60).
+    static let noTitleHost = "notitle.example.com"
+    static let noTitleDelay: Duration = .seconds(1)
     /// How long `slow.example.com` takes, so a UI test can see the "loading" state.
     static let slowDelay: Duration = .seconds(2)
 
@@ -97,6 +101,9 @@ struct StubLinkMetadataFetcher: LinkMetadataFetching {
             return LinkPreview(title: Self.title(for: host), imageData: Self.sampleImageData())
         case Self.noImageHost:
             return LinkPreview(title: Self.title(for: host), imageData: nil)
+        case Self.noTitleHost:
+            try await Task.sleep(for: Self.noTitleDelay)
+            return LinkPreview(title: nil, imageData: nil)
         default:
             return LinkPreview(title: Self.title(for: host), imageData: Self.sampleImageData())
         }

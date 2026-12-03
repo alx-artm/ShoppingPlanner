@@ -25,6 +25,12 @@ enum ShareComposerScenario: String {
     /// Safari: og:title "KIVIK 3-seat sofa - IKEA", an og:image (stub picture) and a
     /// JSON-LD price of EUR 449.00 (SE-02, SE-02b, SE-07, B3).
     case safari
+    /// Safari on a page without a readable price (no JSON-LD, no price meta tags), like Zara
+    /// `/pl/en/`: "Price not found on this page" (spec 14 SE-57).
+    case safariNoPrice
+    /// Only `https://notitle.example.com/x`, and the stub answers without a title after 1 s,
+    /// like the Zara app: "open this page in Safari" (spec 14 SE-60).
+    case urlOnlyNoTitle
     /// A shop app's text with a link and no `public.url` (SE-31...SE-33): the name from the
     /// text, then the stub title of `slow.example.com` after 2 s.
     case textWithLink
@@ -52,6 +58,11 @@ enum ShareComposerScenario: String {
             ShareInput.from(urls: [URL(string: "https://www.ikea.com/us/en/p/kivik-sofa-s39405")!],
                             texts: ["KIVIK 3-seat sofa, Tresund light beige - IKEA"],
                             page: Self.safariPage)
+        case .safariNoPrice:
+            ShareInput.from(urls: [URL(string: "https://www.zara.com/pl/en/jacket-p08372233.html")!],
+                            texts: [], page: Self.safariNoPricePage)
+        case .urlOnlyNoTitle:
+            ShareInput.from(urls: [URL(string: "https://notitle.example.com/x")!], texts: [])
         case .textWithLink:
             ShareInput.from(urls: [], texts: ["Look what I found: Linen lamp https://slow.example.com/x"])
         case .textNoLink:
@@ -70,6 +81,13 @@ enum ShareComposerScenario: String {
         SharePage.Key.ogTitle: "KIVIK 3-seat sofa - IKEA",
         SharePage.Key.ogImage: "https://www.ikea.com/images/kivik.jpg",
         SharePage.Key.jsonLD: [#"{"@context":"https://schema.org","@type":"Product","name":"KIVIK","offers":{"@type":"Offer","price":"449.00","priceCurrency":"EUR"}}"#],
+    ])
+
+    /// A product page with a title and a picture but no price the script can read.
+    private static let safariNoPricePage = SharePage(results: [
+        SharePage.Key.url: "https://www.zara.com/pl/en/jacket-p08372233.html",
+        SharePage.Key.ogTitle: "Wool blend jacket - ZARA",
+        SharePage.Key.ogImage: "https://static.zara.net/photos/jacket.jpg",
     ])
 
     /// Volatile "last used" list and group: every launch starts without them.

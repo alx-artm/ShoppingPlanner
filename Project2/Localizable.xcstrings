@@ -907,6 +907,17 @@
         }
       }
     },
+    "Couldn't load details from the app. For the name, picture and price, open this page in Safari and share it from there." : {
+      "comment" : "Share Extension: under the link card when another app sent only a link and the page's title couldn't be loaded.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приложение не передало данные. Чтобы были название, картинка и цена, откройте страницу в Safari и поделитесь оттуда."
+          }
+        }
+      }
+    },
     "Couldn't load tips. Check your connection and try again." : {
       "localizations" : {
         "ru" : {
@@ -2202,6 +2213,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Цена"
+          }
+        }
+      }
+    },
+    "Price not found on this page — enter it yourself." : {
+      "comment" : "Share Extension: under the price field when Safari sent the page but its price couldn't be read.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цену на странице не нашли — введите её вручную."
           }
         }
       }
