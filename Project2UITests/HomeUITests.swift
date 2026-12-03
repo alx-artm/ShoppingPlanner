@@ -7,7 +7,8 @@
 //  unpin from the context menu (HM-08, HM-09), delete with a swipe and a
 //  confirmation (HM-10), search (HM-13), Settings behind the gear (spec 08),
 //  reordering from the ⋯ menu (HM-31…HM-35), "List Info" naming (HM-36) and
-//  Duplicate opening the copy with an Undo toast (HM-39…HM-42).
+//  Duplicate opening the copy with an Undo toast (HM-39…HM-42), and a new launch
+//  opening Home (spec 14 RS-01, RS-05).
 //
 
 import XCTest
@@ -284,5 +285,28 @@ final class HomeUITests: XCTestCase {
         let copy = home.duplicateFromContextMenu(row: "Eva")
         app.navigationBars["Eva copy"].waitToAppear()
         copy.duplicateToast.waitToAppear()
+    }
+
+    /// RS-01, RS-05 (spec 14 §2, D3 = C): a new launch of the process opens Home with no list
+    /// selected, even if a list was open when the app went to the background and was ended
+    /// (iPhone: no list pushed; iPad: "Select a List" in the detail).
+    /// Limit: the in-memory `-UITests` store gets new uuids on every launch, so this checks the
+    /// screen only; that nothing restores the selection is covered by the unit test RS-01.
+    @MainActor
+    func testColdLaunchOpensHome() {
+        let app = Launch.app()
+        _ = HomeScreen(app: app).waitUntilShown().open(row: "Eva")
+
+        XCUIDevice.shared.press(.home) // the scene goes to the background first, as on a device
+        app.terminate()
+        app.launch() // same launch arguments
+
+        let home = HomeScreen(app: app).waitUntilShown()
+        if isPad {
+            app.descendants(matching: .any)["detail.placeholder"].firstMatch.waitToAppear()
+        } else {
+            home.newListButton.waitToBeHittable()
+        }
+        XCTAssertFalse(app.navigationBars["Eva"].exists, "no list is open after a new launch")
     }
 }

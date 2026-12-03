@@ -41,20 +41,28 @@ struct AppNavigationTests {
         #expect(!navigation.isSelected(a))
     }
 
-    @Test("AD-04 a restored selection is kept when its list exists")
-    func restoredSelectionKept() {
+    @Test("RS-01 a new launch starts on Home: no list selected, nothing pushed in the sidebar")
+    func newLaunchStartsOnHome() {
+        // `ContentView` creates a fresh `AppNavigation` per scene and never restores it (D3 = C).
+        let fresh = AppNavigation()
+        #expect(fresh.selectedListID == nil)
+        #expect(fresh.sidebarPath.isEmpty)
+    }
+
+    @Test("AD-04 a selection is kept while its list exists")
+    func existingSelectionKept() {
         let a = f.store.createList(name: "A")
-        let restored = AppNavigation(selectedListID: a.uuid)
-        restored.dropSelectionIfMissing(existing: [a.uuid])
-        #expect(restored.selectedListID == a.uuid)
+        let selected = AppNavigation(selectedListID: a.uuid)
+        selected.dropSelectionIfMissing(existing: [a.uuid])
+        #expect(selected.selectedListID == a.uuid)
     }
 
     @Test("AD-05 a selection pointing to a missing list is dropped (detail shows the placeholder)")
     func missingSelectionDropped() {
         let a = f.store.createList(name: "A")
-        let restored = AppNavigation(selectedListID: UUID())
-        restored.dropSelectionIfMissing(existing: [a.uuid])
-        #expect(restored.selectedListID == nil)
+        let stale = AppNavigation(selectedListID: UUID())
+        stale.dropSelectionIfMissing(existing: [a.uuid])
+        #expect(stale.selectedListID == nil)
 
         let none = AppNavigation()
         none.dropSelectionIfMissing(existing: [])

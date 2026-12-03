@@ -8,8 +8,8 @@
 //
 //  It lives at the root of the scene, not inside a pushed view, so the
 //  selection survives a size-class change (fold/unfold of iPhone Duo, iPad
-//  rotation, Stage Manager resize; AD-04). `ContentView` mirrors it into
-//  `@SceneStorage` so it is also restored after the system relaunches the app.
+//  rotation, Stage Manager resize; AD-04). It is never persisted: a new launch
+//  of the process starts with no selection, i.e. on Home (spec 14 §2, D3 = C).
 //
 
 import Foundation
@@ -142,8 +142,8 @@ final class AppNavigation {
         }
     }
 
-    /// Drops a selection that points to a list that no longer exists: restored
-    /// from a previous launch, or deleted (later: on another device).
+    /// Drops a selection that points to a list that no longer exists: deleted
+    /// here or on another device (iCloud).
     func dropSelectionIfMissing(existing ids: Set<UUID>) {
         if let id = selectedListID, !ids.contains(id) {
             selectedListID = nil
