@@ -3,7 +3,7 @@
 //  Project2
 //
 //  The Share Extension's screens (spec 06 B.2): the compose form, "This link can't be
-//  added" and "isn't available right now". Shown by `ShareViewController` in the extension
+//  added", "No link found" (SE-34) and "isn't available right now". Shown by `ShareViewController` in the extension
 //  and, for UI tests, in a sheet of the app (`-UITestsShareComposer`, B.5).
 //
 
@@ -13,6 +13,8 @@ import SwiftUI
 enum ShareScreen {
     case compose(ShareComposerModel)
     case unsupported
+    /// Only text without a link (SE-34).
+    case noLink
     case unavailable
 }
 
@@ -41,6 +43,13 @@ struct ShareRootView: View {
                 message: "Share a web page link, like a product page in Safari.",
                 systemImage: "link.badge.plus",
                 identifier: "share.unsupported",
+                onClose: onCancel)
+        case .noLink:
+            ShareMessageView(
+                title: "No link found",
+                message: "Sumwise saves product links — share a product page.",
+                systemImage: "link",
+                identifier: "share.noLink",
                 onClose: onCancel)
         case .unavailable:
             ShareMessageView(

@@ -154,7 +154,25 @@ final class ShareComposerUITests: XCTestCase {
 
     // MARK: - Other screens, language, size
 
-    /// B.2: a link that isn't a web page, and a store that can't be opened.
+    /// SE-33 (spec 06 Part C): a shop app shares only a text with a link: the usual screen, the
+    /// name from the text, then the page title (name untouched); Save stores the found link.
+    @MainActor
+    func testTextWithLinkOpensTheComposer() {
+        let app = Self.launch(scenario: "textWithLink")
+        let composer = ShareComposer(app: app).waitUntilShown()
+        XCTAssertEqual(composer.nameField.value as? String, "Look what I found: Linen lamp")
+        let titled = NSPredicate(format: "value == %@", "Preview: slow.example.com")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: titled, object: composer.nameField)],
+                                        timeout: uiTimeout), .completed, "the stub title replaces the untouched name")
+        composer.save.waitAndTap()
+        composer.nameField.waitToDisappear()
+
+        let list = HomeScreen(app: app).waitUntilShown().open(card: "Alex")
+        list.itemRow("Preview: slow.example.com").waitToAppear()
+    }
+
+    /// B.2: a link that isn't a web page, a text without a link (SE-34), and a store that
+    /// can't be opened.
     @MainActor
     func testUnsupportedAndUnavailableScreens() {
         let app = Self.launch(scenario: "bad")
@@ -162,6 +180,12 @@ final class ShareComposerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["This link can't be added"].exists)
         app.buttons["share.closeButton"].waitAndTap()
         HomeScreen(app: app).waitUntilShown()
+
+        let noLink = Self.launch(scenario: "textNoLink")
+        noLink.descendants(matching: .any)["share.noLink"].firstMatch.waitToAppear()
+        XCTAssertTrue(noLink.staticTexts["No link found"].exists)
+        noLink.buttons["share.closeButton"].waitAndTap()
+        HomeScreen(app: noLink).waitUntilShown()
 
         let unavailable = Self.launch(scenario: "unavailable")
         unavailable.descendants(matching: .any)["share.unavailable"].firstMatch.waitToAppear()

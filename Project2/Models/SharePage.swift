@@ -152,10 +152,13 @@ enum SharePrice {
     ///   and currency; an `AggregateOffer` (a price range), a missing currency, a price ≤ 0 or
     ///   one that isn't a number makes the whole page ambiguous — the `<meta>` tags are not
     ///   asked then, because the page itself said the price is not one number.
+    ///   One exception: when the offers disagree, the offers whose `url` is the shared page itself
+    ///   decide (`offerLink(_:isFor:)`): Zara lists every colour as an offer with `?v1=<colour>`, and a
+    ///   colour on sale has another price; the page of that colour names it in its own URL.
     /// - Without JSON-LD offers: `product:price:*`, else `og:price:*`, again only when every
     ///   value of the pair agrees.
     static func pagePrice(of page: SharePage) -> PagePrice? {
-        switch jsonLDPrice(page.jsonLD) {
+        switch jsonLDPrice(page.jsonLD, pageURL: page.url) {
         case .price(let price): return price
         case .ambiguous: return nil
         case .notFound: break
@@ -193,8 +196,10 @@ enum SharePrice {
         case notFound
     }
 
-    static func jsonLDPrice(_ blocks: [String]) -> JSONLDResult {
+    static func jsonLDPrice(_ blocks: [String], pageURL: URL? = nil) -> JSONLDResult {
         var prices: [PagePrice] = []
+        /// The prices of the offers that link to the page itself.
+        var pagePrices: [PagePrice] = []
         var sawOffers = false
         var isAmbiguous = false
         for block in blocks {
@@ -211,12 +216,30 @@ enum SharePrice {
                         continue
                     }
                     prices.append(price)
+                    if let pageURL, let link = scalarText(offer["url"]), offerLink(link, isFor: pageURL) {
+                        pagePrices.append(price)
+                    }
                 }
             }
         }
         guard sawOffers else { return .notFound }
-        guard !isAmbiguous, let first = prices.first, prices.allSatisfy({ $0 == first }) else { return .ambiguous }
-        return .price(first)
+        guard !isAmbiguous, let first = prices.first else { return .ambiguous }
+        if prices.allSatisfy({ $0 == first }) { return .price(first) }
+        // Different prices: the offers of this very page (a colour, a size) may still agree.
+        guard let own = pagePrices.first, pagePrices.allSatisfy({ $0 == own }) else { return .ambiguous }
+        return .price(own)
+    }
+
+    /// The offer's `url` is the shared page: same host and path, and every query item of the
+    /// offer's URL is in the page's ("…/p1.html?v1=5" is for "…/p1.html?v1=5&v2=9", not for
+    /// "…/p1.html" or "…/p1.html?v1=6"). An offer URL without a query is for every variant of the
+    /// page, so it never tells the variants apart.
+    static func offerLink(_ link: String, isFor pageURL: URL) -> Bool {
+        guard let offer = URLComponents(string: link), let offerItems = offer.queryItems, !offerItems.isEmpty,
+              let page = URLComponents(url: pageURL, resolvingAgainstBaseURL: true),
+              offer.host?.lowercased() == page.host?.lowercased(), offer.path == page.path else { return false }
+        let pageItems = page.queryItems ?? []
+        return offerItems.allSatisfy { pageItems.contains($0) }
     }
 
     /// `Product` nodes: the block itself, an array, `@graph`, or nested in other nodes
@@ -275,11 +298,17 @@ enum SharePrice {
         value as? [Any] ?? [value]
     }
 
-    /// A JSON string or number as text; numbers keep their JSON spelling ("449.99", not a double).
+    /// A JSON string or number as text. `JSONSerialization` reads `99.99` as a `Double`, whose
+    /// `NSNumber.stringValue` is "99.98999999999999" (≈ 4.5 % of prices 0.01...2000.00, RTV Euro AGD
+    /// found it): a fractional number is written the shortest way that reads back the same, "99.99".
     private static func scalarText(_ value: Any?) -> String? {
         if let text = value as? String { return text }
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
-        return number.stringValue
+        guard CFNumberIsFloatType(number) else { return number.stringValue }
+        let double = number.doubleValue
+        guard double.isFinite else { return nil }
+        // "1299.0" for a whole number: a valid POSIX amount; "1e+16" is not, and is no price.
+        return "\(double)"
     }
 
     // MARK: Meta tags

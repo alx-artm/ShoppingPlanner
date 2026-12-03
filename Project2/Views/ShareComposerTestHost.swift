@@ -22,6 +22,11 @@ enum ShareComposerScenario: String {
     /// Safari: og:title "KIVIK 3-seat sofa - IKEA", an og:image (stub picture) and a
     /// JSON-LD price of EUR 449.00 (SE-02, SE-02b, SE-07, B3).
     case safari
+    /// A shop app's text with a link and no `public.url` (SE-31...SE-33): the name from the
+    /// text, then the stub title of `slow.example.com` after 2 s.
+    case textWithLink
+    /// A text without a link: "No link found" (SE-34).
+    case textNoLink
     /// `mailto:`: "This link can't be added".
     case bad
     /// The store can't be opened: "isn't available right now".
@@ -44,6 +49,10 @@ enum ShareComposerScenario: String {
             ShareInput.from(urls: [URL(string: "https://www.ikea.com/us/en/p/kivik-sofa-s39405")!],
                             texts: ["KIVIK 3-seat sofa, Tresund light beige - IKEA"],
                             page: Self.safariPage)
+        case .textWithLink:
+            ShareInput.from(urls: [], texts: ["Look what I found: Linen lamp https://slow.example.com/x"])
+        case .textNoLink:
+            ShareInput.from(urls: [], texts: ["Milk, bread, eggs"])
         case .demo:
             DemoProduct.current.shareInput
         case .bad, .unavailable:
@@ -106,6 +115,7 @@ struct ShareComposerTestHost: ViewModifier {
 
     private func makeScreen(_ scenario: ShareComposerScenario) -> ShareScreen {
         if scenario == .unavailable { return .unavailable }
+        if scenario.input == .noLink { return .noLink }
         guard case .link(let payload) = scenario.input else { return .unsupported }
         let shareDefaults = ShareDefaults(defaults: ShareComposerScenario.defaults)
         if scenario == .demo {

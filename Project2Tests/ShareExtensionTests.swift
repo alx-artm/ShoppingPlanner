@@ -60,11 +60,73 @@ struct SharePayloadTests {
         #expect(ShareInput.from(urls: [URL(string: link)!], texts: []) == .unsupported)
     }
 
-    @Test("SE-01a no link at all is unsupported; a file URL before a web link is skipped")
+    @Test("SE-01a nothing at all is unsupported, a text without a link is \"No link found\" (SE-34); a file URL before a web link is skipped")
     func noLinkAndMixed() throws {
-        #expect(ShareInput.from(urls: [], texts: ["milk"]) == .unsupported)
+        #expect(ShareInput.from(urls: [], texts: []) == .unsupported)
+        #expect(ShareInput.from(urls: [], texts: ["  "]) == .unsupported)
+        #expect(ShareInput.from(urls: [], texts: ["milk"]) == .noLink)
         let shared = try #require(payload(["file:///tmp/a.html", "https://example.com/b"]))
         #expect(shared.urlString == "https://example.com/b")
+    }
+
+    // MARK: Text from shop apps (spec 06 Part C, SE-31, SE-32)
+
+    @Test("SE-31 the first http(s) link written in the text; SE-32 the rest is the name candidate", arguments: [
+        // Share strings as shop apps write them (sanitized).
+        ("Смотри, что я нашёл в ZARA: https://www.zara.com/by/ru/kurtka-p08372233.html?v1=613288606",
+         "https://www.zara.com/by/ru/kurtka-p08372233.html?v1=613288606", "Смотри, что я нашёл в ZARA"),
+        ("KIVIK 3-seat sofa – IKEA https://www.ikea.com/pl/pl/p/kivik-sofa-s39405/",
+         "https://www.ikea.com/pl/pl/p/kivik-sofa-s39405/", "KIVIK 3-seat sofa – IKEA"),
+        ("Check out this deal on Amazon: Echo Dot https://a.co/d/abc123X",
+         "https://a.co/d/abc123X", "Check out this deal on Amazon: Echo Dot"),
+        ("Sprawdź tę ofertę na Allegro: Słuchawki WENOM https://allegro.pl/oferta/sluchawki-wenom-17191731000",
+         "https://allegro.pl/oferta/sluchawki-wenom-17191731000", "Sprawdź tę ofertę na Allegro: Słuchawki WENOM"),
+        ("https://www.zara.com/pl/pl/sukienka-p08609956.html", "https://www.zara.com/pl/pl/sukienka-p08609956.html", nil),
+        ("https://a.example.com/x https://b.example.com/y", "https://a.example.com/x", nil),
+        ("Lamp (https://shop.example.com/lamp).", "https://shop.example.com/lamp", "Lamp"),
+        ("Lamp: https://shop.example.com/lamp, 49 zł", "https://shop.example.com/lamp", "Lamp: , 49 zł"),
+        ("Wiki https://en.wikipedia.org/wiki/Chair_(furniture)", "https://en.wikipedia.org/wiki/Chair_(furniture)", "Wiki"),
+        ("HTTPS://SHOP.EXAMPLE.COM/A — Sofa", "HTTPS://SHOP.EXAMPLE.COM/A", "Sofa"),
+    ] as [(String, String, String?)])
+    func linkInText(_ text: String, _ link: String, _ name: String?) throws {
+        let shared = try #require(payload([], [text]))
+        #expect(shared.urlString == ItemLink.normalized(link))
+        #expect(shared.appText == name)
+    }
+
+    @Test("SE-31 no web link written with its scheme: mailto, ftp, a bare domain → \"No link found\"",
+          arguments: ["mailto:a@b.com", "ftp://x.com/y", "zara.com/abc", "Write to shop@example.com", "Milk, bread"])
+    func noLinkInText(_ text: String) {
+        #expect(ShareInput.from(urls: [], texts: [text]) == .noLink)
+    }
+
+    @Test("SE-31 a public.url wins over a link in the text (SE-09); a non-web URL is still unsupported")
+    func urlWinsOverText() throws {
+        let shared = try #require(payload(["https://shop.example.com/a"], ["Other https://other.example.com/b"]))
+        #expect(shared.urlString == "https://shop.example.com/a")
+        #expect(ShareInput.from(urls: [URL(string: "mailto:a@b.com")!], texts: ["https://shop.example.com/a"]) == .unsupported)
+    }
+
+    @Test("SE-32 the name candidate: no more than 150 characters, else none; the next text may give one")
+    func textNameLimits() throws {
+        let long = String(repeating: "a", count: 151)
+        #expect(try #require(payload([], ["\(long) https://shop.example.com/a"])).appText == nil)
+        #expect(try #require(payload([], ["https://shop.example.com/a", "KIVIK sofa"])).appText == "KIVIK sofa")
+    }
+
+    @Test("SE-32 the composer cleans the text name like a title: the site name goes, the host is the fallback")
+    @MainActor
+    func textNameInComposer() throws {
+        let fixture = try StoreFixture()
+        guard case .link(let shared) = ShareInput.from(
+            urls: [], texts: ["KIVIK 3-seat sofa – IKEA https://www.ikea.com/pl/pl/p/kivik-sofa-s39405/"]) else {
+            Issue.record("no link"); return
+        }
+        let composer = ShareComposerModel(payload: shared, store: fixture.store,
+                                          shareDefaults: ShareDefaults(defaults: try #require(UserDefaults(suiteName: "SE-32"))),
+                                          mainCurrencyCode: "USD", titleFetcher: nil)
+        #expect(composer.name == "KIVIK 3-seat sofa")
+        #expect(composer.payload.urlString == "https://www.ikea.com/pl/pl/p/kivik-sofa-s39405/")
     }
 
     @Test("SE-02 ShareTitle.clean", arguments: [
