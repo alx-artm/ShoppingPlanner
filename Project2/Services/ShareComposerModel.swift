@@ -13,6 +13,9 @@
 //  From Safari (PR 2) the page data prefills the name (og:title, title), the picture
 //  (og:image, `ShareImageLoading`) and the price (`SharePrice`, B1).
 //
+//  Release 1.0.1 (spec 14 §4): `dataNote` says when the page data didn't come — no price on a
+//  Safari page (SE-56), or another app sent only the link (SE-59); the rule is `ShareDataNote`.
+//
 
 import CoreGraphics
 import Foundation
@@ -54,6 +57,8 @@ final class ShareComposerModel {
     private(set) var isNameEdited = false
     /// The page title for the card and `linkTitle`; `nil` until known.
     private(set) var pageTitle: String?
+    /// The title lookup (B2) has ended: an answer, an error or the timeout (SE-59).
+    private(set) var isTitleLookupFinished = false
 
     /// The price as typed, parsed in the list currency (SE-06); prefilled from the page (SE-07).
     private(set) var priceText = ""
@@ -163,6 +168,17 @@ final class ShareComposerModel {
                       comment: "Share Extension: under the price field when the page's price is in another currency.")
     }
 
+    /// The hint about missing page data (spec 14 §4, SE-56, SE-59); `nil` = none.
+    var dataNote: ShareDataNote? {
+        ShareDataNote.resolve(.init(
+            isFromSafari: payload.page != nil,
+            hasPagePrice: pagePrice != nil,
+            isPriceEmpty: parsedPrice == .empty,
+            isTitleLookupFinished: isTitleLookupFinished,
+            hasPageTitle: pageTitle != nil,
+            hasAppText: ShareTitle.clean(payload.appText, host: payload.host) != nil))
+    }
+
     // MARK: Input
 
     /// The user's own text in the name field (SE-02a).
@@ -201,7 +217,7 @@ final class ShareComposerModel {
             let preview = await fetch.value
             deadline.cancel()
             guard !Task.isCancelled, let self else { return }
-            self.titleArrived(preview?.title)
+            self.titleLookupEnded(with: preview?.title)
         }
     }
 
@@ -231,6 +247,13 @@ final class ShareComposerModel {
         guard let title = ShareTitle.clean(raw, host: payload.host) else { return }
         pageTitle = title
         if !isNameEdited { name = title }
+    }
+
+    /// The title lookup ended (the fetch, or tests): with a title, or `nil` after an error or
+    /// the timeout. Only now can the composer say that the app gave no data (SE-59).
+    func titleLookupEnded(with raw: String?) {
+        titleArrived(raw)
+        isTitleLookupFinished = true
     }
 
     /// Stops the title fetch: the extension is closing.
@@ -366,5 +389,43 @@ final class ShareComposerModel {
         descriptor.fetchLimit = 1
         descriptor.propertiesToFetch = [\.createdAt]
         return (try? store.context.fetch(descriptor))?.first?.createdAt
+    }
+}
+
+/// A hint about page data the composer couldn't get (spec 14 §4). A pure rule, so the table of
+/// cases is a unit test; `ShareComposerModel.dataNote` feeds it.
+enum ShareDataNote: Equatable, Sendable {
+    /// "Price not found on this page" under Price (SE-56): Safari sent the page, but no price
+    /// could be read from it (no JSON-LD and no price meta tags, e.g. Zara `/pl/en/`).
+    case notFound
+    /// "Open this page in Safari" under the link card (SE-59, owner decision D7 = Z-C): another
+    /// app sent only the link, and neither its text nor the title lookup gave a name. The
+    /// extension can't open Safari itself (`NSExtensionContext.open` is Today/iMessage only).
+    case openInSafari
+
+    struct Input: Equatable, Sendable {
+        /// `SharePayload.page != nil`: Safari ran the preprocessing script.
+        var isFromSafari: Bool
+        /// The page states one price (`SharePrice.pagePrice`), in any currency.
+        var hasPagePrice: Bool
+        /// The price field is empty (an invalid text is not empty: "Not a price" shows instead).
+        var isPriceEmpty: Bool
+        /// The title lookup ended: an answer, an error or the timeout.
+        var isTitleLookupFinished: Bool
+        /// A usable page title is known (from the page or the lookup).
+        var hasPageTitle: Bool
+        /// The sharing app's text gave a name candidate (SE-32).
+        var hasAppText: Bool
+    }
+
+    /// At most one note: `notFound` needs Safari, `openInSafari` needs another app.
+    /// The user's own name doesn't matter for `openInSafari`: it is about the picture and price.
+    static func resolve(_ input: Input) -> ShareDataNote? {
+        if input.isFromSafari {
+            // A price in another currency keeps its own hint (SE-07), never both.
+            return !input.hasPagePrice && input.isPriceEmpty ? .notFound : nil
+        }
+        let gotNoData = input.isTitleLookupFinished && !input.hasPageTitle && !input.hasAppText
+        return gotNoData ? .openInSafari : nil
     }
 }
