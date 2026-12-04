@@ -485,6 +485,28 @@ final class ShareSafariComposeTests {
         #expect(item.group?.list?.currencyCode == "GBP")
     }
 
+    @Test("SE-45 New List mode: a new draft currency re-runs SE-07 until the user types a price")
+    func newListCurrencyReappliesPrefill() throws {
+        let composer = try model(ShareSafariFixture.page(price: "449.00", currency: "EUR"), mainCurrency: "USD")
+        composer.destination = .newList
+        #expect(composer.priceText.isEmpty)
+        #expect(composer.pagePriceHint != nil)
+
+        composer.newListDraft.currencyCode = "EUR" // List Info ✓
+        #expect(composer.priceText == "449.00")
+        #expect(composer.pagePriceHint == nil)
+        composer.newListDraft.currencyCode = "GBP"
+        #expect(composer.priceText.isEmpty)
+        #expect(composer.pagePriceHint?.contains("€449") == true)
+
+        composer.editPrice("399")
+        composer.newListDraft.currencyCode = "EUR"
+        #expect(composer.priceText == "399", "a typed price is the user's")
+        let item = try #require(composer.save())
+        #expect(item.group?.list?.currencyCode == "EUR")
+        #expect(item.price == dec("399"))
+    }
+
     @Test("SE-07 no price on the page: nothing prefilled, no hint")
     func noPagePrice() throws {
         let composer = try model(ShareSafariFixture.page())

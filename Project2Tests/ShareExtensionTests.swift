@@ -615,6 +615,191 @@ final class ShareComposerTests {
         #expect(retry.list.name == "Bathroom")
         #expect(retry.group.name == "Tiles and grout")
     }
+
+    // MARK: New list with List Info (spec 14 SE-41…SE-48)
+
+    @Test("SE-42 the new list's draft: LI-03 defaults in the main currency, \"Wishlist\", no template groups")
+    func newListDraftDefaults() throws {
+        let composer = try model(mainCurrency: "PLN")
+        var expected = ListDraft(currencyCode: "PLN")
+        expected.name = wishlist
+        #expect(composer.newListDraft == expected)
+        #expect(composer.newListDraft.color == .blue)
+        #expect(composer.newListDraft.iconName == "cart")
+        #expect(composer.newListDraft.iconKind == .symbol)
+        #expect(composer.newListDraft.budget == nil)
+        #expect(!composer.newListDraft.isPinned)
+        #expect(composer.newListDraft.groupNames.isEmpty)
+        #expect(composer.newListName == wishlist, "the inline field and the form share the name")
+    }
+
+    @Test("SE-45 New List mode: the price field follows the draft's currency; a list's own currency otherwise")
+    func newListCurrency() throws {
+        let lists = makeLists()
+        let composer = try model(mainCurrency: "USD")
+        #expect(composer.currencyCode == "EUR") // Pinned
+        composer.newListDraft.currencyCode = "PLN"
+        #expect(composer.currencyCode == "EUR", "the draft doesn't touch an existing list's price field")
+
+        composer.destination = .newList
+        #expect(composer.currencyCode == "PLN")
+        composer.editPrice("1299.5")
+        #expect(composer.parsedPrice == .amount(Decimal(string: "1299.5")!))
+        composer.newListDraft.currencyCode = "JPY" // no fraction digits
+        #expect(composer.currencyCode == "JPY")
+        #expect(composer.parsedPrice == .amount(Decimal(1300)))
+        #expect(composer.priceText == "1299.5", "a typed price is kept, only read in the new currency")
+        #expect(composer.duplicateGroupName == nil)
+
+        composer.destination = .list(lists.second.uuid)
+        #expect(composer.currencyCode == "JPY") // Second's own
+    }
+
+    @Test("SE-46 Save creates exactly one list with every attribute of the draft, one group, one item")
+    func newListWithAttributes() throws {
+        let lists = makeLists()
+        let composer = try model(mainCurrency: "USD")
+        composer.destination = .newList
+        var draft = composer.newListDraft
+        draft.name = "  Bathroom renovation "
+        draft.iconName = "🛁"
+        draft.iconKind = .emoji
+        draft.color = .mint
+        draft.budget = Decimal(8000)
+        draft.currencyCode = "PLN"
+        draft.isPinned = true
+        composer.newListDraft = draft // the form's ✓
+        composer.editPrice("249.99")
+        let lists0 = try fixture.count(ListModel.self)
+        let groups0 = try fixture.count(GroupModel.self)
+        let items0 = try fixture.count(ItemModel.self)
+
+        let item = try #require(composer.save())
+        let list = try #require(item.parentList)
+        #expect(try fixture.count(ListModel.self) == lists0 + 1)
+        #expect(try fixture.count(GroupModel.self) == groups0 + 1)
+        #expect(try fixture.count(ItemModel.self) == items0 + 1)
+        #expect(list.name == "Bathroom renovation")
+        #expect(list.iconName == "🛁")
+        #expect(list.iconKind == .emoji)
+        #expect(list.color == .mint)
+        #expect(list.budget == Decimal(8000))
+        #expect(list.currencyCode == "PLN")
+        #expect(list.isPinned)
+        #expect(list.groups?.map(\.name) == [items])
+        #expect(item.price == Decimal(string: "249.99"))
+        // `newListSortIndex(pinned:)`: a pinned list goes last in Pinned.
+        #expect(fixture.store.lists(pinned: true).map(\.name) == ["Pinned", "Bathroom renovation"])
+        #expect(list.sortIndex > lists.pinned.sortIndex)
+        #expect(shareDefaults.lastListID == list.uuid)
+        #expect(shareDefaults.lastGroupID(in: list.uuid) == item.group?.uuid)
+    }
+
+    @Test("SE-46 pinned → last in Pinned, unpinned → first in All Lists; no budget stays nil",
+          arguments: [false, true])
+    func newListPinPlacement(pinned: Bool) throws {
+        _ = makeLists()
+        let composer = try model()
+        composer.destination = .newList
+        composer.newListDraft.isPinned = pinned
+        let list = try #require(composer.save()?.parentList)
+        #expect(list.isPinned == pinned)
+        #expect(list.budget == nil)
+        let section = fixture.store.lists(pinned: pinned)
+        #expect((pinned ? section.last : section.first) === list)
+    }
+
+    @Test("SE-47 a retry after a failed Save gives the list it created the draft's latest values")
+    func newListRetryUpdatesAttributes() throws {
+        _ = makeLists()
+        let composer = try model(mainCurrency: "USD")
+        composer.destination = .newList
+        composer.newListDraft.budget = Decimal(100)
+        let lists0 = try fixture.count(ListModel.self)
+        let groups0 = try fixture.count(GroupModel.self)
+        let first = composer.resolveDestination() // the item write then failed
+
+        var draft = composer.newListDraft
+        draft.name = "Kitchen"
+        draft.color = .orange
+        draft.iconName = "fork.knife"
+        draft.currencyCode = "EUR"
+        draft.budget = nil
+        draft.isPinned = true
+        composer.newListDraft = draft
+        let retry = composer.resolveDestination()
+
+        #expect(retry.list === first.list)
+        #expect(retry.group === first.group)
+        #expect(try fixture.count(ListModel.self) == lists0 + 1)
+        #expect(try fixture.count(GroupModel.self) == groups0 + 1)
+        #expect(retry.list.name == "Kitchen")
+        #expect(retry.list.color == .orange)
+        #expect(retry.list.iconName == "fork.knife")
+        #expect(retry.list.currencyCode == "EUR")
+        #expect(retry.list.budget == nil)
+        #expect(retry.list.isPinned)
+    }
+
+    @Test("SE-48 the draft outlives a detour to another list; nothing is written before Save")
+    func newListDraftKept() throws {
+        let lists = makeLists()
+        let lists0 = try fixture.count(ListModel.self)
+        let groups0 = try fixture.count(GroupModel.self)
+        let composer = try model()
+        composer.destination = .newList
+        var draft = composer.newListDraft
+        draft.name = "Gifts"
+        draft.color = .magenta
+        draft.currencyCode = "GBP"
+        draft.budget = Decimal(50)
+        composer.newListDraft = draft
+
+        composer.destination = .list(lists.second.uuid)
+        composer.destination = .newList
+        #expect(composer.newListDraft == draft)
+        #expect(composer.currencyCode == "GBP")
+
+        composer.cancel() // SE-09b: Cancel writes nothing, the list included
+        #expect(try fixture.count(ListModel.self) == lists0)
+        #expect(try fixture.count(GroupModel.self) == groups0)
+    }
+}
+
+@Suite("Share Extension: List Info row value (SE-41, SE-55)", .tags(.shareExtension))
+struct ShareListInfoSummaryTests {
+    private static func draft(_ name: String, _ currency: String, budget: String? = nil) -> ListDraft {
+        var draft = ListDraft(currencyCode: currency)
+        draft.name = name
+        draft.budget = budget.flatMap { Decimal(string: $0) }
+        return draft
+    }
+
+    @Test("budgetText: the budget in the draft's currency and the given locale; none without a budget",
+          arguments: [
+              (draft("A", "PLN", budget: "8000"), "en_US", "PLN 8,000"),
+              (draft("A", "USD", budget: "8000"), "en_US", "$8,000"),
+              (draft("A", "EUR", budget: "12.5"), "en_US", "€12.50"),
+              (draft("A", "JPY", budget: "1500"), "en_US", "¥1,500"),
+              (draft("A", "RUB", budget: "8000"), "ru_RU", "8 000 ₽"),
+              (draft("A", "EUR", budget: "0"), "en_US", "€0"),
+              (draft("A", "EUR"), "en_US", nil),
+          ] as [(ListDraft, String, String?)])
+    func budgetText(_ draft: ListDraft, _ locale: String, _ expected: String?) {
+        let text = ShareComposerModel.budgetText(of: draft, locale: Locale(identifier: locale))
+        #expect(text?.plainSpaces == expected)
+    }
+
+    @Test("listInfoSummary: name, currency code, and the budget when there is one", .englishUI, arguments: [
+        (draft("Wishlist", "USD"), "Wishlist, USD"),
+        (draft(" Bath room ", "PLN", budget: "8000"), "Bath room, PLN, budget PLN 8,000"),
+        (draft("Trip", "EUR", budget: "0"), "Trip, EUR, budget €0"),
+        (draft("   ", "GBP"), "Untitled list, GBP"),
+    ] as [(ListDraft, String)])
+    func summary(_ draft: ListDraft, _ expected: String) {
+        let text = ShareComposerModel.listInfoSummary(of: draft, locale: Locale(identifier: "en_US"))
+        #expect(text.plainSpaces == expected)
+    }
 }
 
 @Suite("Share Extension: new group name (SE-52, D2 = A)", .tags(.shareExtension))
