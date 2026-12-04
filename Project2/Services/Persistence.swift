@@ -180,6 +180,32 @@ enum LaunchConfiguration {
         value(after: uiTestsDemoPicturesArgument).map { URL(fileURLWithPath: $0, isDirectory: true) }
     }
 
+    /// Together with `-UITests`, DEBUG builds only: `-UITestsToday 2026-12-15` makes that day
+    /// "today" for the seasonal template window (spec 14 HT-06), so a UI test sees the Holiday
+    /// Gifts template on any date. Release builds always use the real date.
+    static let uiTestsTodayArgument = "-UITestsToday"
+
+    /// "Today" for date-dependent UI (the template picker): the real date, or the day pinned
+    /// by `-UITestsToday` in a DEBUG UI test launch.
+    static var today: Date {
+        #if DEBUG
+        if let text = value(after: uiTestsTodayArgument), let day = noon(ofDay: text, calendar: .current) {
+            return day
+        }
+        #endif
+        return .now
+    }
+
+    /// "2026-12-15" → noon of that day in `calendar`; `nil` for anything else.
+    /// Noon, so a time zone shift of a few hours still lands on the same calendar day.
+    static func noon(ofDay text: String, calendar: Calendar) -> Date? {
+        let parts = text.split(separator: "-", omittingEmptySubsequences: false).map { Int($0) }
+        guard parts.count == 3, let year = parts[0], let month = parts[1], let day = parts[2] else { return nil }
+        let components = DateComponents(year: year, month: month, day: day, hour: 12)
+        guard components.isValidDate(in: calendar) else { return nil }
+        return calendar.date(from: components)
+    }
+
     private static func seconds(after argument: String) -> Duration? {
         guard let value = value(after: argument), let seconds = Int(value), seconds > 0 else { return nil }
         return .seconds(seconds)

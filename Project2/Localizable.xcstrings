@@ -972,6 +972,17 @@
         }
       }
     },
+    "Dad" : {
+      "comment" : "group name in the Holiday Gifts template",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папа"
+          }
+        }
+      }
+    },
     "Dark" : {
       "localizations" : {
         "ru" : {
@@ -1369,6 +1380,17 @@
         }
       }
     },
+    "Holiday Gifts" : {
+      "comment" : "Name of the seasonal list template",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подарки на Новый год"
+          }
+        }
+      }
+    },
     "https://…" : {
       "comment" : "Item details: placeholder of the link field.",
       "localizations" : {
@@ -1462,6 +1484,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Товары"
+          }
+        }
+      }
+    },
+    "Kids" : {
+      "comment" : "group name in the Holiday Gifts template",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дети"
           }
         }
       }
@@ -1660,6 +1693,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Мятный"
+          }
+        }
+      }
+    },
+    "Mom" : {
+      "comment" : "group name in the Holiday Gifts template",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мама"
           }
         }
       }
@@ -2845,6 +2889,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Символы"
+          }
+        }
+      }
+    },
+    "Table & Decor" : {
+      "comment" : "group name in the Holiday Gifts template",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Стол и декор"
           }
         }
       }

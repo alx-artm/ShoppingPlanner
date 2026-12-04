@@ -23,6 +23,7 @@
 		5FB2C0DE2EC500010000000A /* CurrencyPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB2C0DE2EC5000100000009 /* CurrencyPickerView.swift */; };
 		5FB3C0DE2ED5000100000002 /* IconCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB3C0DE2ED5000100000001 /* IconCatalog.swift */; };
 		5FB3C0DE2ED5000100000004 /* ListTemplate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB3C0DE2ED5000100000003 /* ListTemplate.swift */; };
+		5FD1C0DE2F00000100000002 /* DeepLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FD1C0DE2F00000100000001 /* DeepLink.swift */; };
 		5FB3C0DE2ED5000100000006 /* ListDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB3C0DE2ED5000100000005 /* ListDraft.swift */; };
 		5FC77C0DE300000100000002 /* ListCurrencyChange.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FC77C0DE300000100000001 /* ListCurrencyChange.swift */; };
 		5FB3C0DE2ED5000100000008 /* HomeSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB3C0DE2ED5000100000007 /* HomeSections.swift */; };
@@ -204,6 +205,7 @@
 		5FB2C0DE2EC5000100000009 /* CurrencyPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyPickerView.swift; sourceTree = "<group>"; };
 		5FB3C0DE2ED5000100000001 /* IconCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconCatalog.swift; sourceTree = "<group>"; };
 		5FB3C0DE2ED5000100000003 /* ListTemplate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListTemplate.swift; sourceTree = "<group>"; };
+		5FD1C0DE2F00000100000001 /* DeepLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLink.swift; sourceTree = "<group>"; };
 		5FB3C0DE2ED5000100000005 /* ListDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListDraft.swift; sourceTree = "<group>"; };
 		5FC77C0DE300000100000001 /* ListCurrencyChange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListCurrencyChange.swift; sourceTree = "<group>"; };
 		5FB3C0DE2ED5000100000007 /* HomeSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeSections.swift; sourceTree = "<group>"; };
@@ -418,6 +420,7 @@
 				5FB2C0DE2EC5000100000005 /* CurrencyCatalog.swift */,
 				5FB3C0DE2ED5000100000001 /* IconCatalog.swift */,
 				5FB3C0DE2ED5000100000003 /* ListTemplate.swift */,
+				5FD1C0DE2F00000100000001 /* DeepLink.swift */,
 				5FB3C0DE2ED5000100000005 /* ListDraft.swift */,
 				5FC77C0DE300000100000001 /* ListCurrencyChange.swift */,
 				5FB4C0DE2EE5000100000001 /* DecimalInput.swift */,
@@ -716,6 +719,7 @@
 				5FB2C0DE2EC500010000000A /* CurrencyPickerView.swift in Sources */,
 				5FB3C0DE2ED5000100000002 /* IconCatalog.swift in Sources */,
 				5FB3C0DE2ED5000100000004 /* ListTemplate.swift in Sources */,
+				5FD1C0DE2F00000100000002 /* DeepLink.swift in Sources */,
 				5FB3C0DE2ED5000100000006 /* ListDraft.swift in Sources */,
 				5FC77C0DE300000100000002 /* ListCurrencyChange.swift in Sources */,
 				5FB4C0DE2EE5000100000002 /* DecimalInput.swift in Sources */,

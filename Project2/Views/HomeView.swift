@@ -154,6 +154,15 @@ struct HomeView: View {
             // Closes the detail first if this list is open there (HM-10, DM-18).
             navigation.requestDeletion(of: list, using: store)
         }
+        // A `sumwise://template/…` link (HT-12): the same List Info as From Template → pick.
+        // `initial`: on a cold launch the URL can arrive before Home is on screen. With a
+        // sheet or the delete dialog already up the link does nothing (HT-13).
+        .onChange(of: navigation.requestedTemplate, initial: true) {
+            let homeIsBusy = sheet != nil || listToDelete != nil
+            if let template = navigation.takeTemplateRequest(homeIsBusy: homeIsBusy) {
+                sheet = .newList(ListDraft(template: template, currencyCode: store.defaultCurrencyCode))
+            }
+        }
     }
 
     private var isSearching: Bool {

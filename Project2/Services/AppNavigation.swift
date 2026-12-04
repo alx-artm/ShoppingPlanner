@@ -62,6 +62,31 @@ final class AppNavigation {
         sidebarPath = [.archive]
     }
 
+    // MARK: - Deep links (spec 14 HT-12, HT-13)
+
+    /// A template asked for by a `sumwise://template/…` link, until Home turns it into its
+    /// List Info sheet (`takeTemplateRequest`). `ContentView` sets it in `.onOpenURL`.
+    private(set) var requestedTemplate: ListTemplate?
+
+    /// A link opened while this window is in front. With a list open nothing happens (HT-13):
+    /// the user may be typing in it (inline add, a group name), or have one of its sheets up,
+    /// and a sheet over Home must never cost them that. The app just comes to the front.
+    /// So on iPhone the link works from Home; on iPad only while no list is selected.
+    func open(_ link: DeepLink) {
+        guard selectedListID == nil else { return }
+        switch link {
+        case .template(let template): requestedTemplate = template
+        }
+    }
+
+    /// Hands the requested template to Home once and forgets it. `homeIsBusy`: Home already
+    /// shows a sheet or a dialog; then the request is dropped, never shown later (HT-13).
+    func takeTemplateRequest(homeIsBusy: Bool) -> ListTemplate? {
+        guard let template = requestedTemplate else { return nil }
+        requestedTemplate = nil
+        return homeIsBusy || selectedListID != nil ? nil : template
+    }
+
     func select(_ list: ListModel) {
         selectedListID = list.uuid
     }

@@ -21,6 +21,8 @@ enum IconCatalog {
         "stroller", "backpack", "book", "graduationcap", "pencil.and.ruler", "fork.knife",
         "cup.and.saucer", "carrot", "leaf", "pawprint", "laptopcomputer", "iphone",
         "gamecontroller", "tv", "camera", "dumbbell", "bicycle", "heart",
+        // The Holiday Gifts template (spec 14 §10); the grid's last row is not full.
+        "snowflake",
     ]
 
     /// Emoji for the same kinds of projects (LI-06: at least 36).

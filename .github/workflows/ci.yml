@@ -137,6 +137,7 @@ jobs:
               -only-testing:Project2UITests/ListInfoUITests
               -only-testing:Project2UITests/LinkPreviewUITests
               -only-testing:Project2UITests/ShareComposerUITests
+              -only-testing:Project2UITests/HolidayTemplateUITests
             artifact: UITestResults-2
 
           - name: UI Tests (iPad)
