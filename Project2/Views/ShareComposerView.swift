@@ -73,6 +73,8 @@ struct ShareComposerView: View {
     /// The New Group alert of the Group row (SE-51) and the name typed in it.
     @State private var groupAlert: GroupNameAlert?
     @State private var groupName = ""
+    /// The List Info form of "New List" mode (SE-43).
+    @State private var isEditingListInfo = false
 
     var body: some View {
         NavigationStack {
@@ -167,6 +169,11 @@ struct ShareComposerView: View {
             }
         }
         .groupNameAlert($groupAlert, name: $groupName) { _ in model.nameNewGroup(groupName) }
+        // SE-43, SE-44: the app's List Info form on a copy of the draft; ✓ hands it back, ✕ drops
+        // it. Nothing reaches the store before the composer's Save.
+        .sheet(isPresented: $isEditingListInfo) {
+            ListInfoForm(draft: model.newListDraft, isNew: true) { model.newListDraft = $0 }
+        }
         .task { model.start() }
     }
 
@@ -177,6 +184,7 @@ struct ShareComposerView: View {
         if model.lists.isEmpty {
             // SE-05: no active list → the extension creates one.
             newListField
+            newListInfoRow
             newGroupRow
         } else {
             NavigationLink(value: SharePickerRoute.lists) {
@@ -191,6 +199,7 @@ struct ShareComposerView: View {
             .accessibilityIdentifier("share.listPicker")
             if model.selectedList == nil {
                 newListField
+                newListInfoRow
                 newGroupRow
             } else if model.groups.isEmpty {
                 newGroupRow
@@ -231,6 +240,35 @@ struct ShareComposerView: View {
         .accessibilityHint(Text("Names the new group",
                                 comment: "Share Extension: VoiceOver hint of the Group row when Save will create a new group."))
         .accessibilityIdentifier("share.groupPicker")
+    }
+
+    /// SE-41: the new list's icon on its color, currency and budget; a tap opens List Info.
+    private var newListInfoRow: some View {
+        let draft = model.newListDraft
+        return Button {
+            isEditingListInfo = true
+        } label: {
+            // Like the Group row: the tinted label says it's a button; the value stays secondary.
+            LabeledContent {
+                HStack(spacing: 8) {
+                    ListIconBadge(iconName: draft.iconName, iconKind: draft.iconKind,
+                                  color: draft.color, diameter: 24)
+                    Group {
+                        if let budget = ShareComposerModel.budgetText(of: draft, locale: locale) {
+                            Text(verbatim: "\(draft.currencyCode) · \(budget)")
+                        } else {
+                            Text(verbatim: draft.currencyCode)
+                        }
+                    }
+                    .foregroundStyle(.secondary)
+                }
+            } label: {
+                Text("List Info")
+            }
+        }
+        .accessibilityLabel(Text("List Info"))
+        .accessibilityValue(Text(verbatim: model.newListInfoSummary))
+        .accessibilityIdentifier("share.newListInfo")
     }
 
     private var newListField: some View {

@@ -1561,6 +1561,7 @@
       }
     },
     "List Info" : {
+      "comment" : "The list's settings screen (name, icon, color, budget, currency): its title, the menu item that opens it, and the Share Extension's row that opens it for a new list.",
       "localizations" : {
         "ru" : {
           "stringUnit" : {

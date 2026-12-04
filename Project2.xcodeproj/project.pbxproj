@@ -34,6 +34,10 @@
 		5FB3C0DE2ED5000100000010 /* ListIconBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB3C0DE2ED500010000000F /* ListIconBadge.swift */; };
 		5FB3C0DE2ED5000100000012 /* ListTileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB3C0DE2ED5000100000011 /* ListTileView.swift */; };
 		5FB3C0DE2ED5000100000014 /* ListInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB3C0DE2ED5000100000013 /* ListInfoView.swift */; };
+		5FE8A16000000000000000A2 /* ListInfoForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE8A16000000000000000A1 /* ListInfoForm.swift */; };
+		5FE8A16000000000000000A3 /* ListInfoForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE8A16000000000000000A1 /* ListInfoForm.swift */; };
+		5FE8A16000000000000000A4 /* IconCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB3C0DE2ED5000100000001 /* IconCatalog.swift */; };
+		5FE8A16000000000000000A5 /* CurrencyPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB2C0DE2EC5000100000009 /* CurrencyPickerView.swift */; };
 		5FB3C0DE2ED5000100000016 /* TemplatePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB3C0DE2ED5000100000015 /* TemplatePickerView.swift */; };
 		5FB4C0DE2EE5000100000002 /* DecimalInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB4C0DE2EE5000100000001 /* DecimalInput.swift */; };
 		5FB5C0DE2EF5000100000002 /* MoneyInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB5C0DE2EF5000100000001 /* MoneyInput.swift */; };
@@ -211,6 +215,7 @@
 		5FB3C0DE2ED500010000000F /* ListIconBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListIconBadge.swift; sourceTree = "<group>"; };
 		5FB3C0DE2ED5000100000011 /* ListTileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListTileView.swift; sourceTree = "<group>"; };
 		5FB3C0DE2ED5000100000013 /* ListInfoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListInfoView.swift; sourceTree = "<group>"; };
+		5FE8A16000000000000000A1 /* ListInfoForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListInfoForm.swift; sourceTree = "<group>"; };
 		5FB3C0DE2ED5000100000015 /* TemplatePickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplatePickerView.swift; sourceTree = "<group>"; };
 		5FB4C0DE2EE5000100000001 /* DecimalInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecimalInput.swift; sourceTree = "<group>"; };
 		5FB5C0DE2EF5000100000001 /* MoneyInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyInput.swift; sourceTree = "<group>"; };
@@ -455,6 +460,7 @@
 				5FC1D0DE2F90000100000004 /* Radius.swift */,
 				5FB3C0DE2ED5000100000011 /* ListTileView.swift */,
 				5FB3C0DE2ED5000100000013 /* ListInfoView.swift */,
+				5FE8A16000000000000000A1 /* ListInfoForm.swift */,
 				5FB3C0DE2ED5000100000015 /* TemplatePickerView.swift */,
 				5FB5C0DE2EF5000100000003 /* MoneyField.swift */,
 				5FB5C0DE2EF5000100000009 /* ListSummaryBar.swift */,
@@ -726,6 +732,7 @@
 				5FC1D0DE2F90000100000005 /* Radius.swift in Sources */,
 				5FB3C0DE2ED5000100000012 /* ListTileView.swift in Sources */,
 				5FB3C0DE2ED5000100000014 /* ListInfoView.swift in Sources */,
+				5FE8A16000000000000000A2 /* ListInfoForm.swift in Sources */,
 				5FB3C0DE2ED5000100000016 /* TemplatePickerView.swift in Sources */,
 				5FB5C0DE2EF5000100000002 /* MoneyInput.swift in Sources */,
 				5FB5C0DE2EF5000100000004 /* MoneyField.swift in Sources */,
@@ -827,6 +834,9 @@
 				5FE8A1000000000000000006 /* ShareImageLoader.swift in Sources */,
 				5FE720F1F4AC93DB00DD9B47 /* ShareComposerView.swift in Sources */,
 				5FE8A15000000000000000A3 /* GroupNameAlert.swift in Sources */,
+				5FE8A16000000000000000A3 /* ListInfoForm.swift in Sources */,
+				5FE8A16000000000000000A4 /* IconCatalog.swift in Sources */,
+				5FE8A16000000000000000A5 /* CurrencyPickerView.swift in Sources */,
 				5FC1D0DE2F90000100000003 /* LinkCardMetrics.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

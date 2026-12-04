@@ -20,6 +20,10 @@
 //  (`pendingGroupName`, SE-50…SE-53). A name that a group of the list already has picks that
 //  group (owner decision D2 = A); the rule is `ShareGroupName`.
 //
+//  Release 1.0.1 (spec 14 §1.4): the new list is a whole `ListDraft` (`newListDraft`) — name,
+//  icon, color, currency, budget, pin — edited in the app's List Info form (`ListInfoForm`)
+//  and written only on Save (SE-41…SE-48).
+//
 
 import CoreGraphics
 import Foundation
@@ -60,8 +64,24 @@ final class ShareComposerModel {
     /// A group the user named (SE-50, SE-51), created on Save; normalized, never blank.
     /// Reset when the list changes (SE-53).
     private(set) var pendingGroupName: String?
-    /// The new list's name; blank becomes "Untitled list" on Save (SE-05).
-    var newListName = String(localized: "Wishlist", comment: "Prefilled name of the list the Share Extension creates.")
+    /// The list "New List" mode creates on Save (SE-42): List Info's defaults (LI-03) in the main
+    /// currency, named "Wishlist" (SE-05), no template groups. Kept for the whole session, so
+    /// picking another list and coming back finds it as it was (SE-48). Nothing is written
+    /// before Save.
+    var newListDraft: ListDraft {
+        didSet {
+            // SE-45: the price field follows the new list's currency while it is the destination.
+            guard newListDraft.currencyCode != oldValue.currencyCode, selectedList == nil else { return }
+            applyPriceSuggestion()
+        }
+    }
+
+    /// The new list's name, the inline field (SE-05) and the form's name field in one value;
+    /// blank becomes "Untitled list" on Save.
+    var newListName: String {
+        get { newListDraft.name }
+        set { newListDraft.name = newValue }
+    }
 
     /// The item name: prefilled (SE-02), then the user's.
     private(set) var name: String
@@ -91,7 +111,6 @@ final class ShareComposerModel {
 
     @ObservationIgnored private let store: PlannerStore
     @ObservationIgnored private let shareDefaults: ShareDefaults
-    @ObservationIgnored private let mainCurrencyCode: String
     @ObservationIgnored private let titleFetcher: (any LinkMetadataFetching)?
     @ObservationIgnored private let imageLoader: (any ShareImageLoading)?
     @ObservationIgnored private var imageTask: Task<Void, Never>?
@@ -107,7 +126,7 @@ final class ShareComposerModel {
     private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Project2", category: "ShareComposer")
 
     /// - Parameters:
-    ///   - mainCurrencyCode: the currency of a list created here (SE-18).
+    ///   - mainCurrencyCode: the currency a list created here starts in (SE-18, SE-42).
     ///   - titleFetcher: loads the page title when the payload has none (B2); `nil` = never.
     ///   - titleTimeout: how long the title may take (B.4 p.5: 5 s); later answers are dropped.
     ///   - imageLoader: loads Safari's og:image (B3); `nil` = never.
@@ -117,11 +136,13 @@ final class ShareComposerModel {
         self.payload = payload
         self.store = store
         self.shareDefaults = shareDefaults
-        self.mainCurrencyCode = mainCurrencyCode
         self.titleFetcher = titleFetcher
         self.titleTimeout = titleTimeout
         self.imageLoader = imageLoader
         self.locale = locale
+        var draft = ListDraft(currencyCode: mainCurrencyCode)
+        draft.name = String(localized: "Wishlist", comment: "Prefilled name of the list the Share Extension creates.")
+        newListDraft = draft
         // SE-02: og:title → document.title (Safari) → [LinkPresentation, later] → the app's
         // text (Safari also puts the title into the item) → host.
         let title = payload.page?.cleanedTitle(host: payload.host)
@@ -146,9 +167,29 @@ final class ShareComposerModel {
         return lists.first { $0.uuid == id }
     }
 
-    /// The currency of the price field: the selected list's, or the main one for a new list.
+    /// The currency of the price field: the selected list's, or the new list's (SE-45).
     var currencyCode: String {
-        selectedList?.currencyCode ?? mainCurrencyCode
+        selectedList?.currencyCode ?? newListDraft.currencyCode
+    }
+
+    /// The List Info row's value for VoiceOver (SE-55): "Wishlist, PLN, budget PLN 8,000".
+    var newListInfoSummary: String {
+        Self.listInfoSummary(of: newListDraft, locale: locale)
+    }
+
+    /// "<name>, <currency code>[, budget <amount>]"; a blank name reads "Untitled list", as Save
+    /// would name it. Static and pure, so the cases are a table test.
+    nonisolated static func listInfoSummary(of draft: ListDraft, locale: Locale) -> String {
+        let name = PlannerStore.normalizedName(draft.name) ?? String(localized: "Untitled list")
+        let base = "\(name), \(draft.currencyCode)"
+        guard let amount = budgetText(of: draft, locale: locale) else { return base }
+        // The Home row's "budget %@" (`ListStatusText`): already translated, no new catalog key.
+        return base + ", " + String(localized: "budget \(amount)")
+    }
+
+    /// The draft's budget in its currency ("PLN 8,000"), or `nil` without one.
+    nonisolated static func budgetText(of draft: ListDraft, locale: Locale) -> String? {
+        draft.budget.map { MoneyFormat.string($0, currencyCode: draft.currencyCode, locale: locale) }
     }
 
     var parsedPrice: MoneyInput.Parsed {
@@ -335,18 +376,17 @@ final class ShareComposerModel {
     // MARK: Helpers
 
     /// The list and group Save writes to, created when needed. A list or group a failed Save
-    /// created is reused (and the list renamed to the current name), never created twice.
+    /// created is reused (and the list given the draft's latest values), never created twice (SE-47).
     func resolveDestination() -> (list: ListModel, group: GroupModel) {
         let list: ListModel
         if let selectedList {
             list = selectedList
         } else if let unsavedList {
-            if let name = PlannerStore.normalizedName(newListName), name != unsavedList.name {
-                store.renameList(unsavedList, to: name)
-            }
+            store.updateList(unsavedList, with: newListDraft)
             list = unsavedList
         } else {
-            list = store.createList(name: newListName, currencyCode: mainCurrencyCode)
+            // SE-46: every attribute of the draft; `groupNames` is empty (no templates here).
+            list = store.createList(from: newListDraft)
             unsavedList = list
         }
         let group: GroupModel

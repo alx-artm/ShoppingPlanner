@@ -138,6 +138,94 @@ final class ShareComposerUITests: XCTestCase {
         list.reveal(list.itemRow("KIVIK 3-seat sofa"))
     }
 
+    /// Spec 14 SE-41, SE-43, SE-44, SE-46: "New List" mode's List Info row opens the app's List
+    /// Info form (create mode, no Delete); ✕ keeps the draft, ✓ shows the new name, currency and
+    /// budget in the composer; Save puts the list on Home, pinned, with its budget. The draft
+    /// rules (defaults, currency → price, retry) are unit tests (`ShareComposerTests`).
+    @MainActor
+    func testNewListInfoSetsTheNewList() {
+        let app = Self.launch(scenario: "appText")
+        let composer = ShareComposer(app: app).waitUntilShown()
+        XCTAssertFalse(composer.listInfo.exists, "SE-41: no List Info row for an existing list")
+        composer.listPicker.waitAndTap()
+        app.buttons["share.newListRow"].waitAndTap()
+        composer.listInfo.waitForValue("Wishlist, USD")
+
+        // ✕ throws the form's changes away (SE-44).
+        composer.listInfo.tap()
+        var info = ListInfoScreen(app: app).waitUntilShown()
+        XCTAssertTrue(app.navigationBars["New List"].exists)
+        XCTAssertEqual(info.nameField.value as? String, "Wishlist", "the inline name is the form's name")
+        XCTAssertFalse(info.deleteButton.exists, "SE-43: no Delete")
+        info.pickColor("mint")
+        info.cancelButton.waitAndTap()
+        info.nameField.waitToDisappear()
+        composer.listInfo.waitForValue("Wishlist, USD")
+
+        composer.listInfo.tap()
+        info = ListInfoScreen(app: app).waitUntilShown()
+        info.color("blue").waitForSelected(true)
+        // The name field is centered: tap its right end (inside the padding) so the deletes start
+        // after the text.
+        info.nameField.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        info.nameField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "Bathroom\n")
+        info.pickColor("mint")
+        info.pickSymbol("bed.double")
+        // The currency before the budget: with a budget, a change asks "Prices won't be converted".
+        info.openCurrencyPicker().search("EUR").pick("EUR")
+        // Pin before the budget: the decimal pad would cover the switch below it.
+        info.pinToggle.scrollIntoViewLazily(within: info.form, maxSwipes: 8).turnOnSwitch()
+        info.typeBudget("800")
+        app.dismissNumberPadPopover()
+        info.doneButton.waitAndTap()
+        info.nameField.waitToDisappear()
+
+        composer.listInfo.waitForValue("Bathroom, EUR, budget €800")
+        composer.newListName.waitForValue("Bathroom")
+        XCTAssertTrue(composer.priceSymbol.label.hasSuffix("€"), composer.priceSymbol.label) // SE-45
+        attachScreenshot(of: app, named: "composer-new-list-info")
+        composer.save.waitAndTap()
+        composer.nameField.waitToDisappear()
+
+        let home = HomeScreen(app: app).waitUntilShown()
+        home.card("Bathroom").waitToAppear() // pinned
+        home.open(card: "Bathroom").itemRow("KIVIK 3-seat sofa").waitToAppear()
+    }
+
+    /// Spec 14 SE-48: the draft survives picking another list and coming back; Cancel adds no list.
+    @MainActor
+    func testNewListDraftSurvivesListChangeAndCancel() {
+        let app = Self.launch(scenario: "appText")
+        let composer = ShareComposer(app: app).waitUntilShown()
+        composer.listPicker.waitAndTap()
+        app.buttons["share.newListRow"].waitAndTap()
+        composer.listInfo.waitAndTap()
+        let info = ListInfoScreen(app: app).waitUntilShown()
+        info.pickColor("mint")
+        info.openCurrencyPicker().search("EUR").pick("EUR")
+        info.doneButton.waitAndTap()
+        info.nameField.waitToDisappear()
+        composer.listInfo.waitForValue("Wishlist, EUR")
+
+        composer.listPicker.tap()
+        app.buttons["share.listRow.Victoria"].waitAndTap()
+        composer.listInfo.waitToDisappear()
+        composer.listPicker.tap()
+        app.buttons["share.newListRow"].waitAndTap()
+        composer.listInfo.waitForValue("Wishlist, EUR")
+        composer.listInfo.tap()
+        ListInfoScreen(app: app).waitUntilShown().color("mint").waitForSelected(true)
+        info.cancelButton.waitAndTap()
+        info.nameField.waitToDisappear()
+
+        composer.cancel.waitAndTap()
+        composer.nameField.waitToDisappear()
+        let home = HomeScreen(app: app).waitUntilShown()
+        home.row("Eva").waitToAppear()
+        XCTAssertFalse(home.row("Wishlist").exists, "SE-09b: Cancel writes nothing")
+        XCTAssertFalse(home.card("Wishlist").exists)
+    }
+
     // MARK: - Safari page (PR 2)
 
     /// SE-02 og:title, SE-02b picture on the card, SE-07 page price: a hint in the USD list,
@@ -352,6 +440,8 @@ private struct ShareComposer {
     var listPicker: XCUIElement { app.buttons["share.listPicker"].firstMatch }
     var groupPicker: XCUIElement { app.descendants(matching: .any)["share.groupPicker"].firstMatch }
     var newListName: XCUIElement { app.textFields["share.newListName"].firstMatch }
+    /// "New List" mode's List Info row (spec 14 SE-41); its value is the draft's summary.
+    var listInfo: XCUIElement { app.buttons["share.newListInfo"].firstMatch }
     var priceField: XCUIElement { app.textFields["share.priceField"].firstMatch }
     var priceSymbol: XCUIElement { app.staticTexts["share.priceField.symbol"].firstMatch }
     var priceError: XCUIElement { app.staticTexts["share.priceError"].firstMatch }
