@@ -39,6 +39,12 @@ struct ContentView: View {
         .environment(navigation)
         // `-UITests -UITestsShareComposer <scenario>` only (spec 06 B.5).
         .modifier(ShareComposerTestHost())
+        // `sumwise://template/holidayGifts` (spec 14 HT-11…HT-13): only this window gets the
+        // URL (HT-14). Not state restoration: a cold launch still starts on Home (D3 = C), and
+        // the List Info sheet opens over it. An unknown link only brings the app to the front.
+        .onOpenURL { url in
+            if let link = DeepLink(url: url) { navigation.open(link) }
+        }
         .safeAreaInset(edge: .top) {
             if let message = store.lastErrorMessage {
                 ErrorBanner(message: message) { store.clearError() }
