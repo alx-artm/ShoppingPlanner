@@ -2,8 +2,9 @@
 //  TemplatePickerView.swift
 //  Project2
 //
-//  "Start from Template" (spec 03 LI-12): five quick starts. Picking one opens
-//  List Info in create mode with the template's name, icon, color and groups.
+//  "Start from Template" (spec 03 LI-12): five quick starts, plus Holiday Gifts first
+//  during its season (spec 14 HT-07). Picking one opens List Info in create mode with
+//  the template's name, icon, color and groups.
 //
 
 import SwiftUI
@@ -11,13 +12,16 @@ import SwiftUI
 struct TemplatePickerView: View {
     let onPick: (ListTemplate) -> Void
 
+    /// What is offered today (HT-07): not `allCases`, the seasonal template only in its window.
+    private let templates = ListTemplate.available(on: LaunchConfiguration.today, calendar: .current)
+
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    ForEach(ListTemplate.allCases) { template in
+                    ForEach(templates) { template in
                         Button {
                             onPick(template)
                         } label: {

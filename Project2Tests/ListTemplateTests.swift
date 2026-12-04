@@ -4,6 +4,7 @@
 //
 //  Spec 03 LI-12 / LI-13: five quick-start templates. Each one fills a draft
 //  with a name, icon and color, and creates 3–5 empty groups in order.
+//  Spec 14 HT-01…HT-08: the seasonal Holiday Gifts template and its window.
 //
 
 import Foundation
@@ -15,10 +16,108 @@ import Testing
 @Suite("ListTemplate", .tags(.listInfo))
 struct ListTemplateTests {
 
-    @Test("LI-12 there are exactly five templates in display order")
-    func fiveTemplates() {
-        #expect(ListTemplate.allCases == [.roomRenovation, .moving, .gifts, .trip, .backToSchool])
-        #expect(Set(ListTemplate.allCases.map(\.id)).count == 5)
+    /// What the user sees on a given day is `available(on:calendar:)` (HT-03); `allCases` is
+    /// every template, also the ones a deep link opens out of season (HT-05).
+    @Test("HT-05 there are six templates: Holiday Gifts first, then the five of LI-12")
+    func sixTemplates() {
+        #expect(ListTemplate.allCases == [.holidayGifts, .roomRenovation, .moving, .gifts, .trip, .backToSchool])
+        #expect(Set(ListTemplate.allCases.map(\.id)).count == 6)
+        #expect(ListTemplate.allCases.filter(\.isSeasonal) == [.holidayGifts])
+    }
+
+    // MARK: - Season window (HT-03, HT-04)
+
+    /// A fixed Gregorian calendar and time zone: the boundaries must not depend on the
+    /// CI machine's zone (spec 14 §10.6).
+    nonisolated static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Warsaw")!
+        return calendar
+    }()
+
+    nonisolated static func date(_ year: Int, _ month: Int, _ day: Int,
+                                 _ hour: Int = 12, _ minute: Int = 0, _ second: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day,
+                                           hour: hour, minute: minute, second: second))!
+    }
+
+    struct Day: CustomTestStringConvertible, Sendable {
+        let date: Date
+        let inSeason: Bool
+        let label: String
+        var testDescription: String { label }
+    }
+
+    nonisolated static let boundaryDays: [Day] = [
+        Day(date: date(2026, 11, 14, 23, 59, 59), inSeason: false, label: "14 Nov 23:59:59"),
+        Day(date: date(2026, 11, 15, 0, 0, 0), inSeason: true, label: "15 Nov 00:00"),
+        Day(date: date(2026, 12, 31, 23, 59), inSeason: true, label: "31 Dec"),
+        Day(date: date(2027, 1, 1, 0, 0), inSeason: true, label: "1 Jan (new year)"),
+        Day(date: date(2027, 1, 14, 23, 59, 59), inSeason: true, label: "14 Jan 23:59:59"),
+        Day(date: date(2027, 1, 15, 0, 0, 0), inSeason: false, label: "15 Jan 00:00"),
+        Day(date: date(2028, 2, 29), inSeason: false, label: "29 Feb (leap year)"),
+        Day(date: date(2027, 7, 1), inSeason: false, label: "1 Jul"),
+        // HT-04: the window has no year, so it comes back without a release.
+        Day(date: date(2027, 11, 15, 0, 0), inSeason: true, label: "15 Nov next year"),
+        Day(date: date(2030, 1, 10), inSeason: true, label: "10 Jan 2030"),
+    ]
+
+    @Test("HT-03 in season Holiday Gifts is first, otherwise the five of LI-12 in their order",
+          arguments: boundaryDays)
+    func availableTemplates(_ day: Day) {
+        let regular: [ListTemplate] = [.roomRenovation, .moving, .gifts, .trip, .backToSchool]
+        let expected = day.inSeason ? [.holidayGifts] + regular : regular
+        #expect(ListTemplate.available(on: day.date, calendar: Self.calendar) == expected)
+    }
+
+    @Test("HT-03 the calendar's time zone decides the day, not UTC")
+    func windowUsesTheCalendarsTimeZone() {
+        // 14 Nov 23:30 in Warsaw is still 14 Nov there, but already 15 Nov in Tokyo.
+        let lateOn14th = Self.date(2026, 11, 14, 23, 30)
+        var tokyo = Calendar(identifier: .gregorian)
+        tokyo.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+
+        #expect(!ListTemplate.available(on: lateOn14th, calendar: Self.calendar).contains(.holidayGifts))
+        #expect(ListTemplate.available(on: lateOn14th, calendar: tokyo).first == .holidayGifts)
+    }
+
+    @Test("HT-04 the window is one month/day constant: 15 Nov – 14 Jan, no year")
+    func windowConstant() {
+        #expect(ListTemplate.holidaySeason == SeasonWindow(start: .init(month: 11, day: 15),
+                                                           end: .init(month: 1, day: 14)))
+    }
+
+    @Test("HT-06 -UITestsToday parses a yyyy-MM-dd day to noon of that day, rejects anything else")
+    func uiTestsTodayParsing() {
+        let day = LaunchConfiguration.noon(ofDay: "2026-12-15", calendar: Self.calendar)
+        #expect(day == Self.date(2026, 12, 15, 12))
+        for bad in ["", "2026-12", "2026-13-01", "2027-02-29", "15.12.2026", "2026-12-15-1", "abc"] {
+            #expect(LaunchConfiguration.noon(ofDay: bad, calendar: Self.calendar) == nil, "\(bad)")
+        }
+    }
+
+    // MARK: - Holiday Gifts in Russian (HT-02)
+
+    @Test("HT-02 Holiday Gifts and its groups are translated to Russian",
+          arguments: [("Holiday Gifts", "Подарки на Новый год"), ("Mom", "Мама"), ("Dad", "Папа"),
+                      ("Kids", "Дети"), ("Friends", "Друзья"), ("Table & Decor", "Стол и декор")])
+    func russianCatalog(key: String, ru: String) throws {
+        let bundle = try ArchiveTests.languageBundle("ru")
+        #expect(bundle.localizedString(forKey: key, value: nil, table: nil) == ru)
+    }
+
+    @Test("HT-08 a list made from Holiday Gifts stays an ordinary list after the season")
+    func holidayListOutlivesTheSeason() throws {
+        let f = try StoreFixture()
+        let list = f.store.createList(from: ListDraft(template: .holidayGifts, currencyCode: "USD"))
+
+        // Out of season the picker no longer offers the template…
+        #expect(!ListTemplate.available(on: Self.date(2027, 7, 1), calendar: Self.calendar)
+            .contains(.holidayGifts))
+        // …but nothing about the list depends on the date: it is neither deleted nor archived.
+        #expect(try f.count(ListModel.self) == 1)
+        #expect(list.isArchived == false)
+        #expect(list.sortedGroups.count == ListTemplate.holidayGifts.groupNames.count)
     }
 
     @Test("LI-12 every template has a name, a catalog symbol and 3–5 distinct groups",
@@ -43,6 +142,8 @@ struct ListTemplateTests {
     }
 
     nonisolated static let english: [Expected] = [
+        Expected(template: .holidayGifts, name: "Holiday Gifts", icon: "snowflake", color: .green,
+                 groups: ["Mom", "Dad", "Kids", "Friends", "Table & Decor"]),
         Expected(template: .roomRenovation, name: "Room Renovation", icon: "paintbrush", color: .orange,
                  groups: ["Furniture", "Materials", "Decor", "Lighting"]),
         Expected(template: .moving, name: "Moving", icon: "shippingbox", color: .purple,
