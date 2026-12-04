@@ -15,10 +15,10 @@ struct ContentView: View {
     @Environment(PlannerStore.self) private var store
     @Query private var lists: [ListModel]
 
-    /// One per window, at the root, so the selection survives size-class changes (AD-04).
+    /// One per window, at the root, so the selection survives size-class changes (AD-04)
+    /// while the process is alive. Deliberately not persisted (no `@SceneStorage`):
+    /// every new launch of the process opens Home with no list selected (spec 14 §2, D3 = C).
     @State private var navigation = AppNavigation()
-    /// The selection after the system relaunches the app (spec 08 "Structure").
-    @SceneStorage("selectedListID") private var storedSelection = ""
 
     var body: some View {
         NavigationSplitView {
@@ -46,13 +46,6 @@ struct ContentView: View {
             }
         }
         .animation(.default, value: store.lastErrorMessage)
-        .onAppear {
-            navigation.selectedListID = UUID(uuidString: storedSelection)
-            navigation.dropSelectionIfMissing(existing: Set(lists.map(\.uuid)))
-        }
-        .onChange(of: navigation.selectedListID) { _, id in
-            storedSelection = id?.uuidString ?? ""
-        }
         .onChange(of: lists.map(\.uuid)) { _, ids in
             navigation.dropSelectionIfMissing(existing: Set(ids))
         }
