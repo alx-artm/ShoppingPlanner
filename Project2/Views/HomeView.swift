@@ -42,8 +42,6 @@ struct HomeView: View {
     @State private var editMode: EditMode = .inactive
     @State private var sheet: HomeSheet?
     @State private var listToDelete: ListModel?
-    /// Counts tile menus opened, so each opening plays one haptic (HM-50).
-    @State private var tileMenuOpenings = 0
     /// How long a press on a tile lasts before its menu opens (HM-50, measured, see `tile(_:)`).
     private static let tileMenuPressDuration = 0.42
 
@@ -137,9 +135,6 @@ struct HomeView: View {
         .onChange(of: canReorder) { _, canReorder in
             if !canReorder { editMode = .inactive }
         }
-        // HM-50, HM-51: once here, not per tile, so one opening plays one haptic; the system
-        // skips it when System Haptics are off.
-        .sensoryFeedback(.impact, trigger: tileMenuOpenings)
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .newList(let draft):
@@ -208,14 +203,17 @@ struct HomeView: View {
             navigation.select(list)
         }
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        // The label as is, and the press start that prepares the haptic (HM-53).
+        .buttonStyle(TileButtonStyle())
         .menuIndicator(.hidden)
         // HM-50: one haptic when the menu opens, like the rows' context menu. `Menu` reports no
         // "opened" moment, so a long press of the same length marks it: on iOS 26.5 and 27.2 the
         // menu opens after a press of 0.42–0.43 s (measured with XCUITest, 0.41 s: no menu and no
         // haptic, 0.43 s: menu and one haptic). A tap never reaches the minimum duration.
+        // Only `onEnded` here: an `onChanged` on this gesture took the tap from the `Menu` in
+        // a build with the iOS 26 SDK (CI of PR 39), so the press start comes from the style.
         .simultaneousGesture(LongPressGesture(minimumDuration: Self.tileMenuPressDuration).onEnded { _ in
-            tileMenuOpenings += 1
+            TileHapticPlayer.menuOpened()
         })
         .accessibilityLabel(Text(verbatim: accessibilityLabel(of: list)))
         .accessibilityAddTraits(navigation.isSelected(list) ? .isSelected : [])
@@ -495,6 +493,21 @@ private struct TileRow: Identifiable {
         stride(from: 0, to: lists.count, by: 2).map { index in
             TileRow(first: lists[index], second: index + 1 < lists.count ? lists[index + 1] : nil)
         }
+    }
+}
+
+/// A pinned tile's button style: the label as is (like `.plain`), plus `prepare()` of the menu's
+/// haptic when a press begins (HM-53), so the impact at the menu's opening is on time and full
+/// strength. The press comes from the `Menu`'s own button (`isPressed`, which arrives ~0.2 s
+/// before the menu opens because the `List` delays touches), not from a gesture, so a tap still
+/// belongs to the `Menu` alone (BUG-27). `PlainButtonStyle` is a primitive style, so it cannot
+/// be wrapped here.
+private struct TileButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .onChange(of: configuration.isPressed) { _, isPressed in
+                if isPressed { TileHapticPlayer.pressBegan() }
+            }
     }
 }
 
