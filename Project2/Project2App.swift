@@ -16,16 +16,13 @@ struct Project2App: App {
     @AppStorage("selectedTheme") private var selectedTheme: AppTheme = .system
     @Environment(\.scenePhase) private var scenePhase
 
-    /// Built once at launch. A failure shows an error screen instead of crashing (DM-17).
-    private let environment: Result<AppEnvironment, any Error>
+    /// Builds the data layer once per process, also with several iPad windows. A normal launch
+    /// first asks iCloud how to open the store (BUG-38, spec 15). A failure shows an error
+    /// screen instead of crashing (DM-17).
+    @State private var bootstrap = AppBootstrap()
 
     init() {
-        environment = Result { try AppEnvironment.make() }
         Self.configureTips()
-        if case .failure(let error) = environment {
-            Logger(subsystem: Bundle.main.bundleIdentifier ?? "Project2", category: "App")
-                .fault("Could not open the data store: \(error.localizedDescription, privacy: .public)")
-        }
     }
 
     /// TipKit (BUG-35). UI tests start with no tips shown and a fresh tip store, so no popover
@@ -57,8 +54,16 @@ struct Project2App: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                switch environment {
-                case .success(let environment):
+                switch bootstrap.phase {
+                case .checking:
+                    // Usually well under a second: the iCloud account check (BUG-38).
+                    Color(.systemBackground).ignoresSafeArea()
+                case .askingKeepOrDelete:
+                    KeepOrDeleteLocalCopyView(
+                        keep: { bootstrap.keepLocalCopy() },
+                        delete: { bootstrap.deleteLocalCopy() }
+                    )
+                case .ready(.success(let environment)):
                     ContentView()
                         .modelContainer(environment.container)
                         .environment(environment.store)
@@ -73,15 +78,119 @@ struct Project2App: App {
                         .onChange(of: scenePhase) { _, phase in
                             if phase == .active { environment.pullSharedItems() }
                         }
-                case .failure(let error):
+                case .ready(.failure(let error)):
                     StartupErrorView(error: error)
                 }
             }
             // BUG-32, SC-11: the theme is set on the window itself, not with
             // `.preferredColorScheme`, which left an open sheet one choice behind.
             .background { WindowAppearance(style: selectedTheme.userInterfaceStyle) }
+            .task { await bootstrap.start() }
         }
         .commands { PlannerCommands() }
+    }
+}
+
+/// Builds `AppEnvironment` once per process (BUG-38, spec 15).
+///
+/// - Tests: at once, in `init` (in-memory store, no CloudKit, no wait).
+/// - Normal launch: asks the iCloud account first (`ICloudSyncMonitor.launchAccount`), then
+///   `LaunchDecision` picks CloudKit, local-only, or the "Keep / Delete" question.
+/// Every window's `.task` calls `start()`; only the first call builds (iPad windows share it).
+@MainActor
+@Observable
+final class AppBootstrap {
+    enum Phase {
+        case checking
+        case askingKeepOrDelete
+        case ready(Result<AppEnvironment, any Error>)
+    }
+
+    private(set) var phase: Phase = .checking
+
+    @ObservationIgnored private var task: Task<Void, Never>?
+    /// The store waiting for the "Keep / Delete" answer; `nil` in a UI test (in-memory store).
+    @ObservationIgnored private var pendingLocation: StoreLocation?
+    @ObservationIgnored private let syncState = SyncLaunchState(defaults: .standard)
+    @ObservationIgnored private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Project2", category: "Persistence")
+
+    init() {
+        if LaunchConfiguration.isUITesting, LaunchConfiguration.asksKeepOrDelete {
+            // `-UITests -UITestsAskKeepOrDelete`: the question over the seed data (IO-05 UI test).
+            phase = .askingKeepOrDelete
+        } else if LaunchConfiguration.isUITesting || LaunchConfiguration.isUnitTestHost {
+            finish(Result { try AppEnvironment.makeForTests() })
+        }
+    }
+
+    /// Every window calls this; only the first call of a normal launch does the work.
+    func start() async {
+        guard case .checking = phase else { return }
+        if task == nil {
+            task = Task { await launch() }
+        }
+        await task?.value
+    }
+
+    private func launch() async {
+        let location = AppEnvironment.storeLocationAfterMigration()
+        let account: ICloudAccount = location.usesCloudKit ? await ICloudSyncMonitor.launchAccount() : .unavailable
+        let decision = LaunchDecision.decide(buildSyncs: location.usesCloudKit, account: account,
+                                             syncedSinceLastAnswer: syncState.syncedSinceLastAnswer)
+        // Spec 15 §8: the line to look for in Console.app when testing on a device.
+        logger.notice("iCloud account at launch: \(String(describing: account), privacy: .public); ubiquity token: \(FileManager.default.ubiquityIdentityToken != nil, privacy: .public); decision: \(String(describing: decision), privacy: .public)")
+        switch decision {
+        case .sync, .local:
+            syncState.record(decision)
+            open(location, syncs: decision == .sync)
+        case .askKeepOrDelete:
+            pendingLocation = location
+            phase = .askingKeepOrDelete
+        }
+    }
+
+    /// "Keep on this device": the same file, without CloudKit, from now on until iCloud is back.
+    func keepLocalCopy() {
+        guard case .askingKeepOrDelete = phase else { return }
+        logger.notice("iCloud off: keeping the lists on this device")
+        syncState.keptLocalCopy()
+        guard let location = pendingLocation else {
+            finish(Result { try AppEnvironment.makeForTests() })
+            return
+        }
+        open(location, syncs: false)
+    }
+
+    /// "Delete from this device": the store file goes before anything opens it; iCloud keeps its copy.
+    func deleteLocalCopy() {
+        guard case .askingKeepOrDelete = phase else { return }
+        logger.notice("iCloud off: deleting the lists from this device")
+        guard let location = pendingLocation else {
+            finish(Result { try AppEnvironment.makeForTests(seeded: false) })
+            return
+        }
+        do {
+            try Persistence.destroyStore(at: location)
+        } catch {
+            // Nothing was deleted, or not all of it: keep asking next time, open nothing now.
+            finish(.failure(error))
+            return
+        }
+        syncState.deletedLocalCopy(resetting: [ShareInbox.tokenKey, ICloudSyncMonitor.hasImportedKey])
+        open(location, syncs: false)
+    }
+
+    private func open(_ location: StoreLocation, syncs: Bool) {
+        pendingLocation = nil
+        finish(Result { try AppEnvironment.make(location: location, syncs: syncs) })
+    }
+
+    private func finish(_ result: Result<AppEnvironment, any Error>) {
+        phase = .ready(result)
+        if case .failure(let error) = result {
+            Logger(subsystem: Bundle.main.bundleIdentifier ?? "Project2", category: "App")
+                .fault("Could not open the data store: \(error.localizedDescription, privacy: .public)")
+        }
     }
 }
 
@@ -101,14 +210,16 @@ struct AppEnvironment {
     /// Items saved by the Share Extension; `nil` in tests (in-memory store, no extension).
     let shareInbox: ShareInbox?
 
-    /// Normal launch: on-disk store in the App Group folder, synced with iCloud (M6).
-    /// `-UITests`: in-memory store with `SeedData` (`DemoData` with `-UITestsDemoData`).
+    /// `-UITests`: in-memory store with `SeedData` (`DemoData` with `-UITestsDemoData`);
+    /// `seeded: false` (or `-UITestsEmptyStore`) leaves it empty.
     /// Unit test host: empty in-memory store.
     /// Tests never touch CloudKit.
-    static func make() throws -> AppEnvironment {
+    static func makeForTests(seeded: Bool = true) throws -> AppEnvironment {
         if LaunchConfiguration.isUITesting {
             let container = try Persistence.makeInMemoryContainer()
-            if LaunchConfiguration.wantsDemoData {
+            if !seeded {
+                // An empty store: "Delete from this device" in the IO-05 UI test.
+            } else if LaunchConfiguration.wantsDemoData {
                 // App Store screenshots (spec 13 §5.4): their own lists, in the launch language.
                 let pictures = LaunchConfiguration.demoPicturesDirectory.map(DemoData.loadPictures(from:)) ?? [:]
                 try DemoData.populate(container.mainContext, language: .forLaunch(), pictures: pictures)
@@ -125,24 +236,26 @@ struct AppEnvironment {
             // Volatile settings: the main currency comes from the test's -AppleLocale.
             return make(container: container, uiState: .inMemory(), settings: .inMemory(), location: nil)
         }
-        if LaunchConfiguration.isUnitTestHost {
-            // The unit tests build their own containers; the host app only needs to start.
-            return make(container: try Persistence.makeInMemoryContainer(), uiState: .inMemory(),
-                        settings: .inMemory(), location: nil)
-        }
+        // Unit test host: the unit tests build their own containers; the host app only needs to start.
+        return make(container: try Persistence.makeInMemoryContainer(), uiState: .inMemory(),
+                    settings: .inMemory(), location: nil)
+    }
 
-        let location = storeLocationAfterMigration()
-        let container = try Persistence.makeContainer(at: location)
+    /// Normal launch: the on-disk store in the App Group folder, with CloudKit only when
+    /// `LaunchDecision` said so (BUG-38, spec 15). `location` is the build's own (`usesCloudKit`
+    /// = this build syncs), so Settings still shows why sync is off.
+    static func make(location: StoreLocation, syncs: Bool) throws -> AppEnvironment {
+        let container = try Persistence.makeContainer(at: location.syncing(syncs))
         // The main currency is mirrored into the App Group for the Share Extension (SE-18).
         return make(container: container, uiState: LocalUIState(),
                     settings: AppSettings(sharedDefaults: SharedDefaults.appGroup), location: location,
-                    shareInbox: ShareInbox(context: container.mainContext))
+                    storeSyncs: syncs, shareInbox: ShareInbox(context: container.mainContext))
     }
 
     /// The store location for this launch, after moving a store left in the app's own
     /// folder by a build without the App Group (`StoreMigrator`). If the move fails, this
     /// launch keeps the old folder so no data is left behind; the next launch tries again.
-    private static func storeLocationAfterMigration() -> StoreLocation {
+    static func storeLocationAfterMigration() -> StoreLocation {
         let location = StoreLocation.current()
         let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Project2", category: "Persistence")
         do {
@@ -159,7 +272,8 @@ struct AppEnvironment {
     }
 
     private static func make(container: ModelContainer, uiState: LocalUIState, settings: AppSettings,
-                             location: StoreLocation?, shareInbox: ShareInbox? = nil) -> AppEnvironment {
+                             location: StoreLocation?, storeSyncs: Bool = true,
+                             shareInbox: ShareInbox? = nil) -> AppEnvironment {
         let store = PlannerStore(
             context: container.mainContext,
             mainCurrencyCode: { [settings] in settings.mainCurrencyCode }
@@ -175,7 +289,7 @@ struct AppEnvironment {
             defaults: LaunchConfiguration.isUITesting ? TipJar.volatileDefaults() : .standard,
             makeStore: { TipJarConfig.makeStore() }
         )
-        let iCloudSync = ICloudSyncMonitor.forLaunch(location: location)
+        let iCloudSync = ICloudSyncMonitor.forLaunch(location: location, storeSyncs: storeSyncs)
         iCloudSync.start()
         return AppEnvironment(container: container, store: store, uiState: uiState, settings: settings,
                               linkPreviews: linkPreviews, linkOpener: linkOpener, tipJar: tipJar,
@@ -255,5 +369,39 @@ private struct StartupErrorView: View {
                 .foregroundStyle(.secondary)
         }
         .accessibilityIdentifier("startup.error")
+    }
+}
+
+/// BUG-38 (spec 15 IO-05): the store held an iCloud account's lists, and that account is gone:
+/// iCloud was turned off for Sumwise, or the Apple Account signed out. CloudKit can't tell the
+/// two apart, so the user decides, as in Apple's own apps. Shown before the store is opened.
+private struct KeepOrDeleteLocalCopyView: View {
+    let keep: () -> Void
+    let delete: () -> Void
+
+    @State private var isConfirmingDelete = false
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("iCloud Is Off for Sumwise", systemImage: "icloud.slash")
+                .accessibilityIdentifier("icloudOff.title")
+        } description: {
+            Text("Your lists are still in iCloud. Keep a copy on this device?")
+        } actions: {
+            Button("Keep on This Device", action: keep)
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("icloudOff.keep")
+            Button("Delete from This Device", role: .destructive) {
+                isConfirmingDelete = true
+            }
+            .accessibilityIdentifier("icloudOff.delete")
+        }
+        .confirmationDialog("Delete lists from this device?", isPresented: $isConfirmingDelete,
+                            titleVisibility: .visible) {
+            Button("Delete", role: .destructive, action: delete)
+                .accessibilityIdentifier("icloudOff.confirmDelete")
+        } message: {
+            Text("They stay in iCloud and come back when iCloud is on again. Changes that haven't reached iCloud yet are lost.")
+        }
     }
 }
