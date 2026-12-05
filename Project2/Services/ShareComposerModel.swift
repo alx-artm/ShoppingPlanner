@@ -65,7 +65,8 @@ final class ShareComposerModel {
     /// Reset when the list changes (SE-53).
     private(set) var pendingGroupName: String?
     /// The list "New List" mode creates on Save (SE-42): List Info's defaults (LI-03) in the main
-    /// currency, named "Wishlist" (SE-05), no template groups. Kept for the whole session, so
+    /// currency, an empty name (BUG-39: no "Wishlist" prefill; blank saves as "New List", BUG-36),
+    /// no template groups. Kept for the whole session, so
     /// picking another list and coming back finds it as it was (SE-48). Nothing is written
     /// before Save.
     var newListDraft: ListDraft {
@@ -115,7 +116,7 @@ final class ShareComposerModel {
     @ObservationIgnored private let imageLoader: (any ShareImageLoading)?
     @ObservationIgnored private var imageTask: Task<Void, Never>?
     /// A list and group a failed Save already created: a retry reuses them, so it doesn't
-    /// add a second "Wishlist" (PR 1 review note).
+    /// add a second new list (PR 1 review note).
     @ObservationIgnored private var unsavedList: ListModel?
     @ObservationIgnored private var unsavedGroup: GroupModel?
     @ObservationIgnored private let locale: Locale
@@ -140,9 +141,7 @@ final class ShareComposerModel {
         self.titleTimeout = titleTimeout
         self.imageLoader = imageLoader
         self.locale = locale
-        var draft = ListDraft(currencyCode: mainCurrencyCode)
-        draft.name = String(localized: "Wishlist", comment: "Prefilled name of the list the Share Extension creates.")
-        newListDraft = draft
+        newListDraft = ListDraft(currencyCode: mainCurrencyCode)
         // SE-02: og:title → document.title (Safari) → [LinkPresentation, later] → the app's
         // text (Safari also puts the title into the item) → host.
         let title = payload.page?.cleanedTitle(host: payload.host)
@@ -172,7 +171,7 @@ final class ShareComposerModel {
         selectedList?.currencyCode ?? newListDraft.currencyCode
     }
 
-    /// The List Info row's value for VoiceOver (SE-55): "Wishlist, PLN, budget PLN 8,000".
+    /// The List Info row's value for VoiceOver (SE-55): "Gifts, PLN, budget PLN 8,000".
     var newListInfoSummary: String {
         Self.listInfoSummary(of: newListDraft, locale: locale)
     }
@@ -275,6 +274,13 @@ final class ShareComposerModel {
             groupID = nil
             pendingGroupName = name
         }
+    }
+
+    /// ✓ in the List Info form that "New List…" opens (BUG-39): the edited draft becomes the new
+    /// list and the destination. ✕ calls nothing, so the list picked before stays.
+    func chooseNewList(_ draft: ListDraft) {
+        newListDraft = draft
+        destination = .newList
     }
 
     /// Starts what loads after the first frame: the page title (B2) and the picture (B3).

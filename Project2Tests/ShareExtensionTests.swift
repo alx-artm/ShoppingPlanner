@@ -244,7 +244,6 @@ final class ShareComposerTests {
 
     // The app's strings in the language the test host runs in (see `UILanguage`).
     private let items = String(localized: "Items", comment: "Name of the group created for the first item of a list without groups.")
-    private let wishlist = String(localized: "Wishlist", comment: "Prefilled name of the list the Share Extension creates.")
     private let newList = PlannerStore.defaultListName
 
     private func model(_ link: String = "https://www.ikea.com/p/kivik", text: String? = nil,
@@ -361,7 +360,7 @@ final class ShareComposerTests {
         let composer = try model(text: "Lamp - IKEA", mainCurrency: "GBP")
         #expect(composer.lists.isEmpty)
         #expect(composer.destination == .newList)
-        #expect(composer.newListName == wishlist)
+        #expect(composer.newListName.isEmpty, "BUG-39: no prefill, the placeholder says \"New List\"")
         #expect(composer.currencyCode == "GBP")
         #expect(composer.name == "Lamp")
         #expect(composer.pageTitle == "Lamp") // also the card and `linkTitle`
@@ -369,7 +368,7 @@ final class ShareComposerTests {
         let item = try #require(composer.save())
         let list = try #require(item.parentList)
         #expect(try fixture.count(ListModel.self) == 1)
-        #expect(list.name == wishlist)
+        #expect(list.name == newList, "BUG-36: a blank name saves as \"New List\"")
         #expect(list.currencyCode == "GBP")
         #expect(list.groups?.map(\.name) == [items])
         #expect(item.price == Decimal(string: "12.5"))
@@ -618,19 +617,65 @@ final class ShareComposerTests {
 
     // MARK: New list with List Info (spec 14 SE-41…SE-48)
 
-    @Test("SE-42 the new list's draft: LI-03 defaults in the main currency, \"Wishlist\", no template groups")
+    @Test("SE-42, BUG-39 the new list's draft: LI-03 defaults in the main currency, an empty name, no template groups")
     func newListDraftDefaults() throws {
         let composer = try model(mainCurrency: "PLN")
-        var expected = ListDraft(currencyCode: "PLN")
-        expected.name = wishlist
-        #expect(composer.newListDraft == expected)
+        #expect(composer.newListDraft == ListDraft(currencyCode: "PLN"))
         #expect(composer.newListDraft.color == .blue)
         #expect(composer.newListDraft.iconName == "cart")
         #expect(composer.newListDraft.iconKind == .symbol)
         #expect(composer.newListDraft.budget == nil)
         #expect(!composer.newListDraft.isPinned)
         #expect(composer.newListDraft.groupNames.isEmpty)
-        #expect(composer.newListName == wishlist, "the inline field and the form share the name")
+        #expect(composer.newListName.isEmpty)
+        composer.newListDraft.name = "Gifts"
+        #expect(composer.newListName == "Gifts", "the inline field and the form share the name")
+    }
+
+    @Test("BUG-39 ✓ in the form \"New List…\" opens: the draft becomes the new list and the destination")
+    func chooseNewListFromAList() throws {
+        let lists = makeLists()
+        let composer = try model(mainCurrency: "USD")
+        #expect(composer.destination == .list(lists.pinned.uuid))
+        var draft = composer.newListDraft
+        draft.name = "Bathroom"
+        draft.currencyCode = "PLN"
+        draft.color = .mint
+        draft.budget = 800
+        draft.isPinned = true
+        composer.chooseNewList(draft)
+
+        #expect(composer.destination == .newList)
+        #expect(composer.newListDraft == draft)
+        #expect(composer.newListName == "Bathroom")
+        #expect(composer.currencyCode == "PLN") // SE-45
+        #expect(composer.groups.isEmpty)
+        #expect(composer.groupToCreate == items)
+        let list = try #require(composer.save()?.parentList)
+        #expect(list.name == "Bathroom")
+        #expect(list.currencyCode == "PLN")
+        #expect(list.color == .mint)
+        #expect(list.budget == 800)
+        #expect(list.isPinned)
+    }
+
+    @Test("BUG-39 ✓ again in New List mode replaces the draft; without ✓ the list picked before stays")
+    func chooseNewListAgain() throws {
+        let lists = makeLists()
+        let composer = try model()
+        // ✕ calls nothing: the destination and the draft are as they were.
+        #expect(composer.destination == .list(lists.pinned.uuid))
+        #expect(composer.newListName.isEmpty)
+
+        var draft = composer.newListDraft
+        draft.name = "Bath"
+        composer.chooseNewList(draft)
+        draft.name = "Bathroom"
+        draft.currencyCode = "JPY"
+        composer.chooseNewList(draft)
+        #expect(composer.destination == .newList)
+        #expect(composer.newListName == "Bathroom")
+        #expect(composer.currencyCode == "JPY")
     }
 
     @Test("SE-45 New List mode: the price field follows the draft's currency; a list's own currency otherwise")
@@ -791,7 +836,7 @@ struct ShareListInfoSummaryTests {
     }
 
     @Test("listInfoSummary: name, currency code, and the budget when there is one", .englishUI, arguments: [
-        (draft("Wishlist", "USD"), "Wishlist, USD"),
+        (draft("Gifts", "USD"), "Gifts, USD"),
         (draft(" Bath room ", "PLN", budget: "8000"), "Bath room, PLN, budget PLN 8,000"),
         (draft("Trip", "EUR", budget: "0"), "Trip, EUR, budget €0"),
         (draft("   ", "GBP"), "New List, GBP"),

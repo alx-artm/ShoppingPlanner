@@ -3137,17 +3137,6 @@
         }
       }
     },
-    "Wishlist" : {
-      "comment" : "Prefilled name of the list the Share Extension creates.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Хочу купить"
-          }
-        }
-      }
-    },
     "Yellow" : {
       "localizations" : {
         "ru" : {
