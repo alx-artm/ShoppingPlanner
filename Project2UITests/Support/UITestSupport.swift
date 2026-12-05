@@ -388,6 +388,14 @@ extension XCUIElement {
                        "label is '\(label)', expected it to contain '\(fragment)'", file: file, line: line)
     }
 
+    /// An empty text field. A bare `TextField` reports its placeholder as the value when empty,
+    /// one inside `LabeledContent` reports "" (iOS 26.5, BUG-39 composer name): accept both.
+    @MainActor
+    var hasEmptyText: Bool {
+        let text = value as? String ?? ""
+        return text.isEmpty || text == placeholderValue
+    }
+
     /// Waits until the element has the keyboard focus; `false` after the timeout.
     @MainActor
     func waitForKeyboardFocus(timeout: TimeInterval = uiTimeout) -> Bool {
