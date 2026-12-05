@@ -25,15 +25,20 @@ enum ICloudSyncStatus: Equatable, Sendable {
     case couldNotDetermine
     /// This build has no iCloud (an unsigned CI build, previews, tests): data stays local.
     case offInThisBuild
+    /// The account came back while the app runs, but this launch opened the store without
+    /// CloudKit (BUG-38, spec 15 IO-12): sync starts at the next launch.
+    case onNextLaunch
 
     /// SC-10: "On" only when the account is available AND this build syncs.
-    init(accountStatus: CKAccountStatus, isSyncActive: Bool) {
+    /// - Parameter storeSyncs: whether this launch opened the store with CloudKit
+    ///   (`LaunchDecision`); `false` turns an available account into `.onNextLaunch`.
+    init(accountStatus: CKAccountStatus, isSyncActive: Bool, storeSyncs: Bool = true) {
         guard isSyncActive else {
             self = .offInThisBuild
             return
         }
         switch accountStatus {
-        case .available: self = .on
+        case .available: self = storeSyncs ? .on : .onNextLaunch
         case .noAccount: self = .noAccount
         case .restricted: self = .restricted
         case .temporarilyUnavailable: self = .temporarilyUnavailable
@@ -61,7 +66,7 @@ enum ICloudSyncStatus: Equatable, Sendable {
         switch self {
         case .checking: "Checking…"
         case .on: "On"
-        case .noAccount, .restricted, .temporarilyUnavailable, .couldNotDetermine, .offInThisBuild: "Off"
+        case .noAccount, .restricted, .temporarilyUnavailable, .couldNotDetermine, .offInThisBuild, .onNextLaunch: "Off"
         }
     }
 
@@ -81,6 +86,8 @@ enum ICloudSyncStatus: Equatable, Sendable {
             "iCloud is temporarily unavailable. Your lists are saved on this device and will sync when it's back."
         case .couldNotDetermine:
             "Couldn't check iCloud. Data stays on this device."
+        case .onNextLaunch:
+            "iCloud is available again. Sync turns on the next time you open Sumwise."
         }
     }
 
@@ -89,7 +96,7 @@ enum ICloudSyncStatus: Equatable, Sendable {
     var offersSystemSettings: Bool {
         switch self {
         case .noAccount, .restricted, .temporarilyUnavailable, .couldNotDetermine: true
-        case .checking, .on, .offInThisBuild: false
+        case .checking, .on, .offInThisBuild, .onNextLaunch: false
         }
     }
 }
@@ -105,5 +112,96 @@ enum FirstImportWait {
         // onboarding first and then "Looking…" would flash.
         guard status == .on || status == .checking else { return false }
         return !hasEverImported && !importFinishedThisLaunch && !timedOut
+    }
+}
+
+/// What the launch learned about the iCloud account before opening the store (BUG-38, spec 15).
+enum ICloudAccount: Equatable, Sendable {
+    case available
+    /// Signed out, or iCloud turned off for Sumwise: CloudKit can't tell the two apart (spec 15 §3).
+    case noAccount
+    /// Restricted, or temporarily unavailable (e.g. the account needs verifying).
+    case unavailable
+    /// The check failed or took too long.
+    case unknown
+
+    init(_ status: CKAccountStatus) {
+        switch status {
+        case .available: self = .available
+        case .noAccount: self = .noAccount
+        case .restricted, .temporarilyUnavailable: self = .unavailable
+        case .couldNotDetermine: self = .unknown
+        @unknown default: self = .unknown
+        }
+    }
+}
+
+/// BUG-38 (spec 15): how this launch opens the store.
+///
+/// `NSPersistentCloudKitContainer` (behind SwiftData's `.automatic`) checks the iCloud account
+/// when it sets up the store. If the account is gone (signed out, or iCloud turned off for the
+/// app), it treats that as an account change and deletes every row of the store. Opening the
+/// same file with `.none` never starts the mirroring, so nothing is deleted. When the same
+/// account is back, `.automatic` resumes and exports the history written meanwhile; a different
+/// Apple Account is detected by the container itself, which then clears the previous rows.
+enum LaunchDecision: Equatable, Sendable {
+    /// Open with CloudKit.
+    case sync
+    /// Open without CloudKit, no question.
+    case local
+    /// Ask "Keep on this device / Delete from this device" before opening (IO-05).
+    case askKeepOrDelete
+
+    /// - Parameters:
+    ///   - buildSyncs: this build has iCloud (`StoreLocation.usesCloudKit`).
+    ///   - syncedSinceLastAnswer: the store was opened with CloudKit, and the user hasn't
+    ///     answered the question since (`SyncLaunchState`).
+    static func decide(buildSyncs: Bool, account: ICloudAccount, syncedSinceLastAnswer: Bool) -> LaunchDecision {
+        guard buildSyncs else { return .local }
+        switch account {
+        case .available:
+            return .sync
+        case .noAccount:
+            // Only a store that held an iCloud account's data asks; a store that never synced
+            // (or whose question is answered) simply stays local.
+            return syncedSinceLastAnswer ? .askKeepOrDelete : .local
+        case .unavailable, .unknown:
+            // Not a sign-out: never offer to delete, never risk a purge. Sync comes back at a
+            // later launch. An unknown account costs one launch without sync, never data.
+            return .local
+        }
+    }
+}
+
+/// What a launch remembers for the next one (BUG-38, spec 15 IO-06). App-only defaults.
+struct SyncLaunchState {
+    static let syncedSinceLastAnswerKey = "iCloudSync.syncedSinceLastAnswer"
+
+    let defaults: UserDefaults
+
+    /// `true` from a launch that opened the store with CloudKit until the user answers
+    /// "Keep / Delete". A launch without an answer (the app was closed on the question)
+    /// leaves it `true`, so the next launch asks again (owner decision Q2).
+    var syncedSinceLastAnswer: Bool {
+        get { defaults.bool(forKey: Self.syncedSinceLastAnswerKey) }
+        nonmutating set { defaults.set(newValue, forKey: Self.syncedSinceLastAnswerKey) }
+    }
+
+    /// Records the decision this launch acts on (not `.askKeepOrDelete`: that waits for the answer).
+    func record(_ decision: LaunchDecision) {
+        if decision == .sync { syncedSinceLastAnswer = true }
+    }
+
+    /// "Keep on this device": the store stays and opens local-only from now on.
+    func keptLocalCopy() {
+        syncedSinceLastAnswer = false
+    }
+
+    /// "Delete from this device", after the store files are gone: forget everything that
+    /// pointed into the old store, so the next iCloud import counts as a first one (DM-28
+    /// "Looking for your lists in iCloud…") and the Share inbox reads the new history from the start.
+    func deletedLocalCopy(resetting keys: [String]) {
+        syncedSinceLastAnswer = false
+        for key in keys { defaults.removeObject(forKey: key) }
     }
 }

@@ -7,6 +7,9 @@
 //  (spec 07 SC-10) and the empty Home on a first launch (DM-28). Every status → text /
 //  button and "no account → no wait" are unit-tested in ICloudSyncTests (M7.6).
 //  Real two-device sync (DM-26, DM-29...DM-31) is a manual test.
+//  BUG-38 (spec 15): the "Keep / Delete" question when the iCloud account is gone. Which
+//  launch asks, and what each answer does to the store, is unit-tested in LaunchDecisionTests;
+//  the account itself is checked on a device (spec 15 §8).
 //
 
 import XCTest
@@ -72,5 +75,18 @@ final class ICloudSyncUITests: XCTestCase {
         // Whether a slow runner still sees "Looking…" is timing; the end state is not.
         home.emptyState.waitToAppear(timeout: 20)
         XCTAssertFalse(home.icloudLookingState.exists)
+    }
+
+    /// BUG-38 IO-05: iCloud is gone for a store that synced → the launch asks before Home;
+    /// "Keep on This Device" opens the lists.
+    @MainActor
+    func testICloudOffAsksAndKeepShowsTheLists() {
+        let app = Launch.app(askKeepOrDelete: true)
+        app.descendants(matching: .any)["icloudOff.title"].firstMatch.waitToAppear()
+        XCTAssertTrue(app.buttons["icloudOff.delete"].exists, "both answers are offered")
+        XCTAssertFalse(app.buttons["home.settingsButton"].exists, "nothing opens before the answer")
+        app.buttons["icloudOff.keep"].tap()
+        let home = HomeScreen(app: app).waitUntilShown()
+        home.card("Alex").waitToAppear()
     }
 }

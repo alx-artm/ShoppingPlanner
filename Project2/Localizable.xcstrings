@@ -1,6 +1,83 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Delete from This Device" : {
+      "comment" : "Launch question button (BUG-38): delete the local copy; iCloud keeps its copy.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить с устройства"
+          }
+        }
+      }
+    },
+    "Delete lists from this device?" : {
+      "comment" : "Confirmation title after \"Delete from This Device\" (BUG-38).",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить списки с этого устройства?"
+          }
+        }
+      }
+    },
+    "iCloud is available again. Sync turns on the next time you open Sumwise." : {
+      "comment" : "Settings, iCloud row footer: the account came back while the app runs; the store opened without iCloud this launch.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud снова доступен. Синхронизация включится при следующем запуске Sumwise."
+          }
+        }
+      }
+    },
+    "iCloud Is Off for Sumwise" : {
+      "comment" : "Launch question title (BUG-38): iCloud was turned off for the app or the Apple Account signed out.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud выключен для Sumwise"
+          }
+        }
+      }
+    },
+    "Keep on This Device" : {
+      "comment" : "Launch question button (BUG-38): keep the lists locally, without iCloud.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оставить на устройстве"
+          }
+        }
+      }
+    },
+    "They stay in iCloud and come back when iCloud is on again. Changes that haven't reached iCloud yet are lost." : {
+      "comment" : "Confirmation message after \"Delete from This Device\" (BUG-38).",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В iCloud они останутся и вернутся, когда iCloud снова включат. Изменения, которые ещё не попали в iCloud, будут потеряны."
+          }
+        }
+      }
+    },
+    "Your lists are still in iCloud. Keep a copy on this device?" : {
+      "comment" : "Launch question text (BUG-38).",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваши списки остаются в iCloud. Оставить копию на этом устройстве?"
+          }
+        }
+      }
+    },
     "“%@” archived" : {
       "comment" : "VoiceOver announcement after a list was archived. The argument is the list name.",
       "localizations" : {

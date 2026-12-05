@@ -7,6 +7,7 @@
 //  the App Group folder, synced with iCloud).
 //
 
+import CoreData
 import Foundation
 import SwiftData
 
@@ -75,6 +76,14 @@ enum LaunchConfiguration {
         isUITesting && ProcessInfo.processInfo.arguments.contains(uiTestsShowUnpinTipArgument)
     }
     #endif
+
+    /// Together with `-UITests`: the launch starts with BUG-38's "Keep on this device / Delete
+    /// from this device" question (spec 15 IO-05). Keep opens the seed data, Delete an empty store.
+    static let uiTestsAskKeepOrDeleteArgument = "-UITestsAskKeepOrDelete"
+
+    static var asksKeepOrDelete: Bool {
+        isUITesting && ProcessInfo.processInfo.arguments.contains(uiTestsAskKeepOrDeleteArgument)
+    }
 
     /// Together with `-UITests`: `-UITestsUndoToastSeconds 60` keeps the "Undo" toast that long.
     /// UI tests that act while the toast is shown would otherwise race its 4-second timer,
@@ -268,6 +277,11 @@ struct StoreLocation: Equatable, Sendable {
                        isCloudKitEnabled: false)
     }
 
+    /// The same file, synced only if this build syncs AND `syncs` (`LaunchDecision`, BUG-38).
+    func syncing(_ syncs: Bool) -> StoreLocation {
+        StoreLocation(directory: directory, usesCloudKit: usesCloudKit && syncs)
+    }
+
     /// The location for a normal launch of this build.
     static func current(fileManager: FileManager = .default) -> StoreLocation {
         resolve(
@@ -310,6 +324,20 @@ enum Persistence {
             cloudKitDatabase: location.usesCloudKit ? .automatic : .none
         )
         return try makeContainer(configuration)
+    }
+
+    /// BUG-38 "Delete from this device" (spec 15 IO-07): removes the closed store and its
+    /// external-storage folder, so the next launch starts with an empty file. Never through
+    /// `ModelContext.delete`: those deletions would enter the history, and the next launch with
+    /// CloudKit would upload them and delete the lists in iCloud too.
+    static func destroyStore(at location: StoreLocation, fileManager: FileManager = .default) throws {
+        guard fileManager.fileExists(atPath: location.storeURL.path) else { return }
+        let coordinator = NSPersistentStoreCoordinator(managedObjectModel: NSManagedObjectModel())
+        try coordinator.destroyPersistentStore(at: location.storeURL, type: .sqlite)
+        let externalData = location.directory.appending(path: ".\(storeName)_SUPPORT", directoryHint: .isDirectory)
+        if fileManager.fileExists(atPath: externalData.path) {
+            try fileManager.removeItem(at: externalData)
+        }
     }
 
     private static func makeContainer(_ configuration: ModelConfiguration) throws -> ModelContainer {
