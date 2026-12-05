@@ -19,6 +19,7 @@ struct ContentView: View {
     /// while the process is alive. Deliberately not persisted (no `@SceneStorage`):
     /// every new launch of the process opens Home with no list selected (spec 14 §2, D3 = C).
     @State private var navigation = AppNavigation()
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
         NavigationSplitView {
@@ -37,6 +38,9 @@ struct ContentView: View {
             detail
         }
         .environment(navigation)
+        // BUG-34: read here, at the window, not in the sidebar column, whose own size class
+        // need not be the window's.
+        .environment(\.showsListSelection, horizontalSizeClass == .regular)
         // `-UITests -UITestsShareComposer <scenario>` only (spec 06 B.5).
         .modifier(ShareComposerTestHost())
         // `sumwise://template/holidayGifts` (spec 14 HT-11…HT-13): only this window gets the
@@ -74,6 +78,13 @@ struct ContentView: View {
             .onAppear { navigation.detailDidClose(using: store) }
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Home marks the open list (row outline, tile ring) only when it is open next to the
+    /// sidebar: regular width (iPad, iPhone Duo unfolded). On a compact iPhone the list is
+    /// pushed over Home, so there is nothing "open next to" it to mark (BUG-34, BUG-37).
+    @Entry var showsListSelection = false
 }
 
 /// Non-blocking message for a failed save (DM-17).

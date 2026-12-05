@@ -76,3 +76,17 @@ struct HomeSections {
         return name.range(of: trimmed, options: [.caseInsensitive, .diacriticInsensitive]) != nil
     }
 }
+
+/// Where a row sits in its inset-grouped section: the section rounds the top corners of
+/// its first row and the bottom corners of its last one (BUG-34). The selected row's
+/// outline follows the same corners.
+struct SectionRowPosition: Equatable {
+    let roundsTop: Bool
+    let roundsBottom: Bool
+
+    /// The row at `index` of a section of `count` rows.
+    init(index: Int, count: Int) {
+        roundsTop = index == 0
+        roundsBottom = index == count - 1
+    }
+}
