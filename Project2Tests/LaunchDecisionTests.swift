@@ -37,16 +37,18 @@ struct LaunchDecisionTests {
         let failed = await ICloudSyncMonitor.launchAccount(timeout: .seconds(5)) { throw Failure() }
         #expect(failed == .unknown)
         // A CloudKit call that ignores cancellation must not hold the launch past the timeout.
+        // Wall-clock bounds are far apart (the call answers after 60 s, the check allows 30 s), so
+        // a slow CI runner can't fail it: waiting for the call would take 60 s, the timeout 50 ms.
         let clock = ContinuousClock()
         let start = clock.now
         let slow = await ICloudSyncMonitor.launchAccount(timeout: .milliseconds(50)) {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                DispatchQueue.global().asyncAfter(deadline: .now() + 3) { continuation.resume() }
+                DispatchQueue.global().asyncAfter(deadline: .now() + 60) { continuation.resume() }
             }
             return .available
         }
         #expect(slow == .unknown)
-        #expect(clock.now - start < .seconds(2))
+        #expect(clock.now - start < .seconds(30))
         let fast = await ICloudSyncMonitor.launchAccount(timeout: .seconds(5)) { .noAccount }
         #expect(fast == .noAccount)
     }
