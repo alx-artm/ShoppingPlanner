@@ -78,7 +78,7 @@ final class ShareComposerUITests: XCTestCase {
         info.nameField.waitToDisappear()
         let newListName = composer.newListName.waitToAppear()
         XCTAssertEqual(newListName.placeholderValue, "New List", "BUG-39: no \"Wishlist\" prefill")
-        XCTAssertEqual(newListName.value as? String, newListName.placeholderValue, "the name is empty")
+        XCTAssertTrue(newListName.hasEmptyText, "the name is empty: \(String(describing: newListName.value))")
         // Spec 14 SE-51: no group to pick, the row names the group Save creates.
         XCTAssertTrue(composer.groupPicker.waitToAppear().label.contains("Items (new)"), composer.groupPicker.label)
         composer.save.waitAndTap()
@@ -95,7 +95,8 @@ final class ShareComposerUITests: XCTestCase {
         let app = Self.launch(scenario: "appText", emptyStore: true)
         let composer = ShareComposer(app: app).waitUntilShown()
         let newListName = composer.newListName.waitToAppear()
-        XCTAssertEqual(newListName.value as? String, newListName.placeholderValue, "the name is empty")
+        XCTAssertEqual(newListName.placeholderValue, "New List")
+        XCTAssertTrue(newListName.hasEmptyText, "the name is empty: \(String(describing: newListName.value))")
         XCTAssertFalse(ListInfoScreen(app: app).nameField.exists, "BUG-39: no List Info on launch")
         XCTAssertFalse(composer.listPicker.exists)
         XCTAssertTrue(composer.groupPicker.label.contains("Items (new)"), composer.groupPicker.label) // SE-51
@@ -162,7 +163,7 @@ final class ShareComposerUITests: XCTestCase {
         // ✕ throws the form's changes away (SE-44) and keeps the list picked before (BUG-39).
         var info = ListInfoScreen(app: app).waitUntilShown()
         XCTAssertTrue(app.navigationBars["New List"].exists)
-        XCTAssertEqual(info.nameField.value as? String, info.nameField.placeholderValue, "BUG-39: an empty name")
+        XCTAssertTrue(info.nameField.hasEmptyText, "BUG-39: an empty name")
         XCTAssertFalse(info.deleteButton.exists, "SE-43: no Delete")
         info.pickColor("mint")
         info.cancelButton.waitAndTap()
@@ -210,7 +211,8 @@ final class ShareComposerUITests: XCTestCase {
         let composer = ShareComposer(app: app).waitUntilShown()
         composer.listPicker.waitAndTap()
         app.buttons["share.newListRow"].waitAndTap()
-        let info = ListInfoScreen(app: app).waitUntilShown()
+        // BUG-39: the empty name opens focused; end editing so the form scrolls to Currency.
+        let info = ListInfoScreen(app: app).waitUntilShown().endNameEditing()
         info.pickColor("mint")
         info.openCurrencyPicker().search("EUR").pick("EUR")
         info.doneButton.waitAndTap()

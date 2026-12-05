@@ -728,6 +728,17 @@ struct ListInfoScreen {
         return self
     }
 
+    /// A new list with an empty name opens with the name focused (keyboard up). Return ends
+    /// editing (no onSubmit, the name stays empty), so the form can be scrolled: with the
+    /// keyboard up, XCUITest's `swipeUp` doesn't scroll this form (a finger drag does).
+    @discardableResult
+    func endNameEditing() -> ListInfoScreen {
+        XCTAssertTrue(nameField.waitForKeyboardFocus(), "an empty new name is focused")
+        nameField.typeText("\n")
+        app.keyboards.firstMatch.waitToDisappear()
+        return self
+    }
+
     @discardableResult
     func pickColor(_ raw: String) -> ListInfoScreen {
         color(raw).scrollIntoViewLazily(within: form).tap()
