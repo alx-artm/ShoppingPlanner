@@ -32,7 +32,7 @@ struct ListDraftTests {
         #expect(draft.budget == nil)
         #expect(draft.currencyCode == "EUR")
         #expect(draft.groupNames.isEmpty)
-        #expect(draft.canSave == false, "an empty name can't be saved (LI-01)")
+        #expect(draft.canSave, "BUG-36: a blank name doesn't block ✓, it is saved as \"New List\"")
     }
 
     @Test("LI-02 a draft of an existing list copies every edited field")
@@ -54,16 +54,35 @@ struct ListDraftTests {
 
     // MARK: - Validation (LI-01, LI-08)
 
-    @Test("LI-01 ✓ needs a name that is not blank after trimming",
-          arguments: [
-            ("", false), (" ", false), ("\n\t  ", false), ("\u{00A0}", false),
-            ("a", true), ("  Trip  ", true), ("🧳", true),
-          ])
-    func nameValidation(name: String, valid: Bool) {
+    @Test("BUG-36 ✓ is enabled for any name, a blank one included",
+          arguments: ["", " ", "\n\t  ", "\u{00A0}", "a", "  Trip  ", "🧳"])
+    func nameNeverBlocksSave(name: String) {
         var draft = ListDraft(currencyCode: "USD")
         draft.name = name
-        #expect(draft.hasValidName == valid)
-        #expect(draft.canSave == valid)
+        #expect(draft.canSave)
+    }
+
+    @Test("BUG-36 a blank name is saved as \"New List\" on create and on edit, without numbering",
+          .tags(.validation), arguments: ["", "   ", "\n\t  ", "\u{00A0}"])
+    func blankNameBecomesNewList(name: String) {
+        let newList = PlannerStore.defaultListName
+        var draft = ListDraft(currencyCode: "EUR")
+        draft.name = name
+        let first = f.store.createList(from: draft)
+        let second = f.store.createList(from: draft)
+        #expect(first.name == newList)
+        #expect(second.name == newList, "no \"New List 2\"")
+
+        let trip = f.store.createList(name: "Trip")
+        var edit = ListDraft(list: trip)
+        edit.name = name
+        f.store.updateList(trip, with: edit)
+        #expect(trip.name == newList)
+    }
+
+    @Test("BUG-36 the fallback name is \"New List\" in English", .englishUI)
+    func defaultListNameText() {
+        #expect(PlannerStore.defaultListName == "New List")
     }
 
     @Test("LI-08 the budget may be empty or ≥ 0; a negative budget blocks ✓",

@@ -245,7 +245,7 @@ final class ShareComposerTests {
     // The app's strings in the language the test host runs in (see `UILanguage`).
     private let items = String(localized: "Items", comment: "Name of the group created for the first item of a list without groups.")
     private let wishlist = String(localized: "Wishlist", comment: "Prefilled name of the list the Share Extension creates.")
-    private let untitled = String(localized: "Untitled list")
+    private let newList = PlannerStore.defaultListName
 
     private func model(_ link: String = "https://www.ikea.com/p/kivik", text: String? = nil,
                        mainCurrency: String = "EUR", locale: String = "en_US",
@@ -375,12 +375,12 @@ final class ShareComposerTests {
         #expect(item.price == Decimal(string: "12.5"))
     }
 
-    @Test("SE-05 a blank new list name becomes \"Untitled list\" and doesn't block Save")
+    @Test("SE-05, BUG-36 a blank new list name becomes \"New List\" and doesn't block Save")
     func blankNewListName() throws {
         let composer = try model()
         composer.newListName = "   "
         #expect(composer.canSave)
-        #expect(try #require(composer.save()).parentList?.name == untitled)
+        #expect(try #require(composer.save()).parentList?.name == newList)
     }
 
     @Test("\"New List…\" with existing lists creates a new list instead")
@@ -794,7 +794,7 @@ struct ShareListInfoSummaryTests {
         (draft("Wishlist", "USD"), "Wishlist, USD"),
         (draft(" Bath room ", "PLN", budget: "8000"), "Bath room, PLN, budget PLN 8,000"),
         (draft("Trip", "EUR", budget: "0"), "Trip, EUR, budget €0"),
-        (draft("   ", "GBP"), "Untitled list, GBP"),
+        (draft("   ", "GBP"), "New List, GBP"),
     ] as [(ListDraft, String)])
     func summary(_ draft: ListDraft, _ expected: String) {
         let text = ShareComposerModel.listInfoSummary(of: draft, locale: Locale(identifier: "en_US"))

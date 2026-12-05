@@ -48,18 +48,14 @@ struct ListDraft: Equatable, Sendable {
         groupNames = template.groupNames
     }
 
-    /// The name is not blank after trimming (LI-01).
-    var hasValidName: Bool {
-        PlannerStore.normalizedName(name) != nil
-    }
-
     /// No budget, or a budget ≥ 0 (LI-08).
     var hasValidBudget: Bool {
         budget.map { $0 >= 0 } ?? true
     }
 
-    /// ✓ is enabled only for a draft the store will accept as is.
+    /// ✓ is enabled only for a draft the store will accept as is. A blank name is fine:
+    /// the store saves it as "New List" (BUG-36, replaces LI-01's "✓ disabled while blank").
     var canSave: Bool {
-        hasValidName && hasValidBudget
+        hasValidBudget
     }
 }

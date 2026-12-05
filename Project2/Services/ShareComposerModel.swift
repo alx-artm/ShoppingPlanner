@@ -77,7 +77,7 @@ final class ShareComposerModel {
     }
 
     /// The new list's name, the inline field (SE-05) and the form's name field in one value;
-    /// blank becomes "Untitled list" on Save.
+    /// blank becomes "New List" on Save (BUG-36).
     var newListName: String {
         get { newListDraft.name }
         set { newListDraft.name = newValue }
@@ -177,10 +177,10 @@ final class ShareComposerModel {
         Self.listInfoSummary(of: newListDraft, locale: locale)
     }
 
-    /// "<name>, <currency code>[, budget <amount>]"; a blank name reads "Untitled list", as Save
+    /// "<name>, <currency code>[, budget <amount>]"; a blank name reads "New List", as Save
     /// would name it. Static and pure, so the cases are a table test.
     nonisolated static func listInfoSummary(of draft: ListDraft, locale: Locale) -> String {
-        let name = PlannerStore.normalizedName(draft.name) ?? String(localized: "Untitled list")
+        let name = PlannerStore.normalizedName(draft.name) ?? PlannerStore.defaultListName
         let base = "\(name), \(draft.currencyCode)"
         guard let amount = budgetText(of: draft, locale: locale) else { return base }
         // The Home row's "budget %@" (`ListStatusText`): already translated, no new catalog key.

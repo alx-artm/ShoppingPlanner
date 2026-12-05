@@ -273,7 +273,8 @@ struct ShareComposerView: View {
 
     private var newListField: some View {
         LabeledContent("New List Name") {
-            TextField("List name", text: $model.newListName)
+            // BUG-36: the name a blank list is saved with, as in List Info.
+            TextField("New List", text: $model.newListName)
                 .multilineTextAlignment(.trailing)
                 .focused($focus, equals: .newList)
                 .accessibilityIdentifier("share.newListName")
