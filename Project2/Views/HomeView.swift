@@ -523,6 +523,12 @@ struct UnpinTileTip: Tip {
     var image: Image? {
         Image(systemName: "hand.tap")
     }
+
+    /// BUG-40: a one-time hint. Without a limit TipKit shows it again every time Home
+    /// appears until the user taps ✕; one display is enough, then it is gone for good.
+    var options: [any TipOption] {
+        [Tips.MaxDisplayCount(1)]
+    }
 }
 
 /// One row of the 2-column tile grid: `[a, b, c]` → `(a, b), (c, nil)`.
