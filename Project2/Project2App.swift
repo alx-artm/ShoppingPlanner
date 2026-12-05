@@ -49,7 +49,9 @@ struct Project2App: App {
                     StartupErrorView(error: error)
                 }
             }
-            .preferredColorScheme(selectedTheme.colorScheme)
+            // BUG-32, SC-11: the theme is set on the window itself, not with
+            // `.preferredColorScheme`, which left an open sheet one choice behind.
+            .background { WindowAppearance(style: selectedTheme.userInterfaceStyle) }
         }
         .commands { PlannerCommands() }
     }
@@ -168,6 +170,46 @@ struct AppEnvironment {
             if let item = store.item(withID: id) {
                 linkPreviews.fetchIfNeeded(for: item)
             }
+        }
+    }
+}
+
+/// Applies the Appearance setting to the window this view is in (BUG-32, SC-11).
+///
+/// `.preferredColorScheme` on the root did not reliably re-render a sheet that was already
+/// presented (Settings), and going back to "Match device" (`nil`) was the worst case: the
+/// sheet kept the previous scheme. `overrideUserInterfaceStyle` on the window is UIKit's own
+/// switch: every view controller in the window, presented sheets included, follows it at
+/// once, and `.unspecified` hands the choice back to the system. Each window (iPad: every
+/// scene) has its own `WindowAppearance`; `@AppStorage` updates all of them together.
+private struct WindowAppearance: UIViewRepresentable {
+    let style: UIUserInterfaceStyle
+
+    func makeUIView(context: Context) -> WindowStyleView {
+        let view = WindowStyleView()
+        view.isUserInteractionEnabled = false
+        view.style = style
+        return view
+    }
+
+    func updateUIView(_ view: WindowStyleView, context: Context) {
+        view.style = style
+    }
+
+    final class WindowStyleView: UIView {
+        var style: UIUserInterfaceStyle = .unspecified {
+            didSet { apply() }
+        }
+
+        /// At launch and for a new window the style is set before the view has a window.
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            apply()
+        }
+
+        private func apply() {
+            guard let window, window.overrideUserInterfaceStyle != style else { return }
+            window.overrideUserInterfaceStyle = style
         }
     }
 }

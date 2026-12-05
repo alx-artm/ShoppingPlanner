@@ -12,6 +12,7 @@
 
 import Foundation
 import Testing
+import UIKit
 @testable import Project2
 
 @MainActor
@@ -104,5 +105,21 @@ struct AppVersionTests {
     ] as [([String: String], String)])
     func versionText(info: [String: String], expected: String) {
         #expect(AppVersion.text(from: info) == expected)
+    }
+}
+
+@MainActor
+@Suite("Appearance (SC-11, BUG-32)", .tags(.settings))
+struct AppThemeTests {
+    @Test("each choice maps to the window's style; Match device hands it back to the system",
+          arguments: [(AppTheme.system, UIUserInterfaceStyle.unspecified), (.light, .light), (.dark, .dark)])
+    func windowStyle(theme: AppTheme, expected: UIUserInterfaceStyle) {
+        #expect(theme.userInterfaceStyle == expected)
+    }
+
+    @Test("stored under \"selectedTheme\" by raw value; an unknown value is not a theme")
+    func rawValues() {
+        #expect(AppTheme.allCases.map(\.rawValue) == ["system", "light", "dark"])
+        #expect(AppTheme(rawValue: "sepia") == nil)
     }
 }
