@@ -8,6 +8,7 @@
 import OSLog
 import SwiftData
 import SwiftUI
+import TipKit
 
 @main
 struct Project2App: App {
@@ -20,9 +21,36 @@ struct Project2App: App {
 
     init() {
         environment = Result { try AppEnvironment.make() }
+        Self.configureTips()
         if case .failure(let error) = environment {
             Logger(subsystem: Bundle.main.bundleIdentifier ?? "Project2", category: "App")
                 .fault("Could not open the data store: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// TipKit (BUG-35). UI tests start with no tips shown and a fresh tip store, so no popover
+    /// covers what they tap; `-UITestsShowUnpinTip` (Debug) shows the unpin tip for its test.
+    /// The unit test host shows no UI, so it doesn't set TipKit up.
+    private static func configureTips() {
+        guard !LaunchConfiguration.isUnitTestHost else { return }
+        if LaunchConfiguration.isUITesting {
+            try? Tips.resetDatastore()
+            #if DEBUG
+            // With the argument tips behave as in a release build on a first launch (a fresh
+            // store, no forcing), so the test also proves that Close ends the tip.
+            // `showTipsForTesting` would keep re-presenting it on iPad after Close.
+            if !LaunchConfiguration.showsUnpinTip {
+                Tips.hideAllTipsForTesting()
+            }
+            #else
+            Tips.hideAllTipsForTesting()
+            #endif
+        }
+        do {
+            try Tips.configure()
+        } catch {
+            Logger(subsystem: Bundle.main.bundleIdentifier ?? "Project2", category: "App")
+                .error("Could not configure tips: \(error.localizedDescription, privacy: .public)")
         }
     }
 

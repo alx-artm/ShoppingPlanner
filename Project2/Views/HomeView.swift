@@ -27,6 +27,7 @@
 
 import SwiftData
 import SwiftUI
+import TipKit
 
 struct HomeView: View {
     @Environment(PlannerStore.self) private var store
@@ -46,6 +47,8 @@ struct HomeView: View {
     @State private var listToDelete: ListModel?
     /// How long a press on a tile lasts before its menu opens (HM-50, measured, see `tile(_:)`).
     private static let tileMenuPressDuration = 0.42
+    /// BUG-35: "Touch and hold a tile to unpin or edit it", once.
+    private let unpinTip = UnpinTileTip()
 
     var body: some View {
         @Bindable var navigation = navigation
@@ -192,9 +195,9 @@ struct HomeView: View {
         Grid(horizontalSpacing: 12, verticalSpacing: 12) {
             ForEach(TileRow.rows(of: pinned)) { pair in
                 GridRow {
-                    tile(pair.first)
+                    tile(pair.first, isFirst: pair.first.uuid == pinned.first?.uuid)
                     if let second = pair.second {
-                        tile(second)
+                        tile(second, isFirst: false)
                     } else {
                         // Keeps a single tile at half the width.
                         Color.clear.gridCellUnsizedAxes(.vertical)
@@ -205,7 +208,8 @@ struct HomeView: View {
     }
 
     /// Tap opens the list, long press shows the tile's own menu (HM-04, HM-09, BUG-27).
-    private func tile(_ list: ListModel) -> some View {
+    /// `isFirst`: the first pinned tile, which carries the "touch and hold" tip (BUG-35).
+    private func tile(_ list: ListModel, isFirst: Bool) -> some View {
         Menu {
             menu(for: list)
         } label: {
@@ -226,6 +230,8 @@ struct HomeView: View {
         // a build with the iOS 26 SDK (CI of PR 39), so the press start comes from the style.
         .simultaneousGesture(LongPressGesture(minimumDuration: Self.tileMenuPressDuration).onEnded { _ in
             TileHapticPlayer.menuOpened()
+            // The user found the menu: the hint has done its job (BUG-35).
+            unpinTip.invalidate(reason: .actionPerformed)
         })
         .accessibilityLabel(Text(verbatim: accessibilityLabel(of: list)))
         .accessibilityAddTraits(navigation.isSelected(list) ? .isSelected : [])
@@ -235,6 +241,9 @@ struct HomeView: View {
         .accessibilityAction(named: Text("List Info")) { sheet = .editList(list) }
         .accessibilityAction(named: Text(ArchiveText.archiveAction)) { archive(list) }
         .accessibilityAction(named: Text("Delete")) { listToDelete = list }
+        // BUG-35: the one-time hint that the tile has a menu, on the first tile only. A
+        // modifier, not a gesture: the tile's tap and long press stay the `Menu`'s (PR 39).
+        .popoverTip(isFirst ? unpinTip : nil, arrowEdge: .top)
     }
 
     // MARK: - Rows
@@ -500,6 +509,19 @@ struct HomeView: View {
         // .contain keeps the buttons' own identifiers (otherwise they inherit this one).
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.emptyState")
+    }
+}
+
+/// BUG-35: unpinning (and List Info, Delete…) is in the tile's long-press menu, which people
+/// didn't find. A one-time TipKit popover on the first pinned tile says so; closing it or
+/// opening a tile's menu ends it for good. `Tips.configure()` runs at launch (`Project2App`).
+struct UnpinTileTip: Tip {
+    var title: Text {
+        Text("Touch and hold a tile to unpin or edit it")
+    }
+
+    var image: Image? {
+        Image(systemName: "hand.tap")
     }
 }
 

@@ -66,6 +66,16 @@ enum LaunchConfiguration {
         ProcessInfo.processInfo.arguments.contains(uiTestsEmptyStoreArgument)
     }
 
+    #if DEBUG
+    /// Together with `-UITests`: shows the "touch and hold a tile" tip (BUG-35). Every other
+    /// UI test launch hides all tips, so no popover covers what a test taps. Debug builds only.
+    static let uiTestsShowUnpinTipArgument = "-UITestsShowUnpinTip"
+
+    static var showsUnpinTip: Bool {
+        isUITesting && ProcessInfo.processInfo.arguments.contains(uiTestsShowUnpinTipArgument)
+    }
+    #endif
+
     /// Together with `-UITests`: `-UITestsUndoToastSeconds 60` keeps the "Undo" toast that long.
     /// UI tests that act while the toast is shown would otherwise race its 4-second timer,
     /// which a slow CI runner can lose.

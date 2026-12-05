@@ -3037,6 +3037,17 @@
         }
       }
     },
+    "Touch and hold a tile to unpin or edit it" : {
+      "comment" : "Home: one-time tip on the first pinned tile; a long press opens the tile's menu (Unpin, List Info…).",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удерживайте плитку, чтобы открепить или изменить список"
+          }
+        }
+      }
+    },
     "Trip" : {
       "localizations" : {
         "ru" : {
