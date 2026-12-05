@@ -11,6 +11,7 @@
 import CloudKit
 import Foundation
 import Testing
+import UIKit
 @testable import Project2
 
 extension Tag {
@@ -62,6 +63,12 @@ struct ICloudSyncStatusTests {
         #expect(Set(texts).count == texts.count)
         #expect(String(localized: ICloudSyncStatus.offInThisBuild.footerText) == "Data stays on this device.")
         #expect(String(localized: ICloudSyncStatus.on.valueText) == "On")
+    }
+
+    @Test("BUG-33 sync on: the footer tells where to turn it off in iOS (no in-app switch)", .englishUI)
+    func turnOffPath() {
+        let footer = String(localized: ICloudSyncStatus.on.footerText)
+        #expect(footer.contains("To turn off sync: Settings → [your name] → iCloud → Sumwise."))
     }
 
     @Test("UI test override names are the CKAccountStatus case names")
@@ -181,6 +188,22 @@ final class ICloudSyncMonitorTests {
 
         await account.set(.available)
         center.post(name: .CKAccountChanged, object: nil)
+        #expect(await eventually { monitor.status == .on })
+    }
+
+    @Test("BUG-33 returning to the foreground re-reads the status (iCloud turned off for the app in Settings)")
+    func foregroundRefreshes() async {
+        let account = FakeAccount(.available)
+        let monitor = monitor(account)
+        monitor.start()
+        #expect(await eventually { monitor.status == .on })
+
+        await account.set(.noAccount)
+        center.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        #expect(await eventually { monitor.status == .noAccount })
+
+        await account.set(.available)
+        center.post(name: UIApplication.willEnterForegroundNotification, object: nil)
         #expect(await eventually { monitor.status == .on })
     }
 

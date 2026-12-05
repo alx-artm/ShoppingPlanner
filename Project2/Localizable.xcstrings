@@ -3157,13 +3157,13 @@
         }
       }
     },
-    "Your lists sync to your other devices signed in to the same Apple Account." : {
-      "comment" : "Settings, iCloud footer when sync is on.",
+    "Your lists sync to your other devices signed in to the same Apple Account. To turn off sync: Settings → [your name] → iCloud → Sumwise." : {
+      "comment" : "Settings, iCloud footer when sync is on. The path in the iOS Settings app to turn off iCloud for this app.",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Списки синхронизируются с другими вашими устройствами, где выполнен вход в тот же Аккаунт Apple."
+            "value" : "Списки синхронизируются с другими вашими устройствами, где выполнен вход в тот же Аккаунт Apple. Чтобы выключить синхронизацию: Настройки → [ваше имя] → iCloud → Sumwise."
           }
         }
       }

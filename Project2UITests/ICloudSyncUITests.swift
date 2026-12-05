@@ -30,6 +30,7 @@ final class ICloudSyncUITests: XCTestCase {
         settings.icloudStatus.waitForLabel(containing: "On")
         XCTAssertFalse(settings.icloudStatus.label.contains("Off"), settings.icloudStatus.label)
         settings.icloudFooter.waitForLabel(containing: "sync to your other devices")
+        XCTAssertTrue(settings.icloudFooter.label.contains("To turn off sync"), "BUG-33: the path in iOS Settings")
         XCTAssertFalse(settings.icloudOpenSettings.exists, "nothing to fix while sync is on")
     }
 
