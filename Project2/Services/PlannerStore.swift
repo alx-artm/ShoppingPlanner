@@ -84,6 +84,12 @@ final class PlannerStore: PlannerStoring {
         return trimmed.isEmpty ? nil : trimmed
     }
 
+    /// The name of a list saved with a blank name: "New List" / «Новый список» (BUG-36).
+    /// The same in the app and the Share Extension; never numbered.
+    nonisolated static var defaultListName: String {
+        String(localized: "New List")
+    }
+
     nonisolated static func clampedQuantity(_ quantity: Int) -> Int {
         min(max(quantity, quantityRange.lowerBound), quantityRange.upperBound)
     }
@@ -163,7 +169,7 @@ final class PlannerStore: PlannerStoring {
         currencyCode: String? = nil
     ) -> ListModel {
         let list = ListModel(
-            name: Self.normalizedName(name) ?? String(localized: "Untitled list"),
+            name: Self.normalizedName(name) ?? Self.defaultListName,
             iconName: iconName ?? "cart",
             iconKind: iconKind,
             color: color,
@@ -199,7 +205,7 @@ final class PlannerStore: PlannerStoring {
     /// Applies List Info's ✓ to an existing list in one save (LI-02).
     /// A negative budget keeps the old one; a new currency relabels the list (LI-20).
     func updateList(_ list: ListModel, with draft: ListDraft) {
-        list.name = Self.normalizedName(draft.name) ?? String(localized: "Untitled list")
+        list.name = Self.normalizedName(draft.name) ?? Self.defaultListName
         if draft.iconName.isEmpty {
             list.iconName = "cart"
             list.iconKind = .symbol
@@ -220,7 +226,7 @@ final class PlannerStore: PlannerStoring {
     }
 
     func renameList(_ list: ListModel, to name: String) {
-        list.name = Self.normalizedName(name) ?? String(localized: "Untitled list")
+        list.name = Self.normalizedName(name) ?? Self.defaultListName
         save()
     }
 

@@ -27,6 +27,7 @@
 
 import SwiftData
 import SwiftUI
+import TipKit
 
 struct HomeView: View {
     @Environment(PlannerStore.self) private var store
@@ -35,6 +36,8 @@ struct HomeView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
+    /// Regular width only: the open list is outlined (BUG-34, BUG-37).
+    @Environment(\.showsListSelection) private var showsListSelection
 
     @Query private var lists: [ListModel]
 
@@ -44,17 +47,21 @@ struct HomeView: View {
     @State private var listToDelete: ListModel?
     /// How long a press on a tile lasts before its menu opens (HM-50, measured, see `tile(_:)`).
     private static let tileMenuPressDuration = 0.42
+    /// BUG-35: "Touch and hold a tile to unpin or edit it", once.
+    private let unpinTip = UnpinTileTip()
 
     var body: some View {
         @Bindable var navigation = navigation
         let sections = HomeSections(lists: lists, query: query)
 
-        List(selection: $navigation.selectedListID) {
+        // BUG-37: in reorder mode a tap selects nothing (a constant `nil`), so no list is
+        // opened or left selected when the mode ends; the open list (iPad) stays open.
+        List(selection: editMode.isEditing ? .constant(nil) : $navigation.selectedListID) {
             if !sections.pinned.isEmpty {
                 Section {
                     if showsPinnedAsRows {
                         ForEach(sections.pinned) { list in
-                            row(list)
+                            row(list, in: sections.pinned)
                         }
                         .onMove(perform: editMode.isEditing
                                 ? { store.moveList(in: sections.pinned, fromOffsets: $0, toOffset: $1) } : nil)
@@ -78,7 +85,7 @@ struct HomeView: View {
             if !sections.others.isEmpty {
                 Section("All Lists") {
                     ForEach(sections.others) { list in
-                        row(list)
+                        row(list, in: sections.others)
                     }
                     // Reordering only in reorder mode: outside it, a long press is the context menu,
                     // and a drag lift competing with it left the menu stuck (the app never idled).
@@ -188,9 +195,9 @@ struct HomeView: View {
         Grid(horizontalSpacing: 12, verticalSpacing: 12) {
             ForEach(TileRow.rows(of: pinned)) { pair in
                 GridRow {
-                    tile(pair.first)
+                    tile(pair.first, isFirst: pair.first.uuid == pinned.first?.uuid)
                     if let second = pair.second {
-                        tile(second)
+                        tile(second, isFirst: false)
                     } else {
                         // Keeps a single tile at half the width.
                         Color.clear.gridCellUnsizedAxes(.vertical)
@@ -201,13 +208,13 @@ struct HomeView: View {
     }
 
     /// Tap opens the list, long press shows the tile's own menu (HM-04, HM-09, BUG-27).
-    private func tile(_ list: ListModel) -> some View {
+    /// `isFirst`: the first pinned tile, which carries the "touch and hold" tip (BUG-35).
+    private func tile(_ list: ListModel, isFirst: Bool) -> some View {
         Menu {
             menu(for: list)
         } label: {
-            // On a compact iPhone the selection is cleared when going back, so this
-            // ring only shows while the list is open next to the sidebar.
-            ListTileView(list: list, isSelected: navigation.isSelected(list))
+            // Only while the list is open next to the sidebar; never on a compact iPhone (BUG-34).
+            ListTileView(list: list, isSelected: showsListSelection && navigation.isSelected(list))
         } primaryAction: {
             navigation.select(list)
         }
@@ -223,6 +230,8 @@ struct HomeView: View {
         // a build with the iOS 26 SDK (CI of PR 39), so the press start comes from the style.
         .simultaneousGesture(LongPressGesture(minimumDuration: Self.tileMenuPressDuration).onEnded { _ in
             TileHapticPlayer.menuOpened()
+            // The user found the menu: the hint has done its job (BUG-35).
+            unpinTip.invalidate(reason: .actionPerformed)
         })
         .accessibilityLabel(Text(verbatim: accessibilityLabel(of: list)))
         .accessibilityAddTraits(navigation.isSelected(list) ? .isSelected : [])
@@ -232,11 +241,15 @@ struct HomeView: View {
         .accessibilityAction(named: Text("List Info")) { sheet = .editList(list) }
         .accessibilityAction(named: Text(ArchiveText.archiveAction)) { archive(list) }
         .accessibilityAction(named: Text("Delete")) { listToDelete = list }
+        // BUG-35: the one-time hint that the tile has a menu, on the first tile only. A
+        // modifier, not a gesture: the tile's tap and long press stay the `Menu`'s (PR 39).
+        .popoverTip(isFirst ? unpinTip : nil, arrowEdge: .top)
     }
 
     // MARK: - Rows
 
-    private func row(_ list: ListModel) -> some View {
+    /// `section`: the rows of its section, for the selected row's corners (BUG-34).
+    private func row(_ list: ListModel, in section: [ListModel]) -> some View {
         NavigationLink(value: list.uuid) {
             ListRowView(list: list)
                 // Keeps the texts dark on the outlined selected row; the system would turn
@@ -244,10 +257,14 @@ struct HomeView: View {
                 .foregroundStyle(Color(.label))
         }
         // M7.5: the open list is outlined in its own color, like its tile (iPad sidebar),
-        // instead of the system's accent fill.
-        .listRowBackground(navigation.isSelected(list) ? SelectedListRowBackground(list: list) : nil)
+        // instead of the system's accent fill. Not on a compact iPhone (BUG-34, BUG-37).
+        .listRowBackground(showsListSelection && navigation.isSelected(list)
+                           ? SelectedListRowBackground(list: list, position: position(of: list, in: section))
+                           : nil)
         .accessibilityLabel(Text(verbatim: accessibilityLabel(of: list)))
         .accessibilityIdentifier("home.listRow.\(list.name)")
+        // BUG-37: in reorder mode a tap doesn't even highlight the row as selected.
+        .selectionDisabled(editMode.isEditing)
         .swipeActions(edge: .leading) {
             Button {
                 togglePin(list)
@@ -285,6 +302,10 @@ struct HomeView: View {
             .accessibilityIdentifier("home.swipe.edit")
         }
         .contextMenu { menu(for: list) }
+    }
+
+    private func position(of list: ListModel, in section: [ListModel]) -> SectionRowPosition {
+        SectionRowPosition(index: section.firstIndex { $0.uuid == list.uuid } ?? 0, count: section.count)
     }
 
     /// The same sentence for the tile and the row of a list (HM-16).
@@ -491,6 +512,19 @@ struct HomeView: View {
     }
 }
 
+/// BUG-35: unpinning (and List Info, Delete…) is in the tile's long-press menu, which people
+/// didn't find. A one-time TipKit popover on the first pinned tile says so; closing it or
+/// opening a tile's menu ends it for good. `Tips.configure()` runs at launch (`Project2App`).
+struct UnpinTileTip: Tip {
+    var title: Text {
+        Text("Touch and hold a tile to unpin or edit it")
+    }
+
+    var image: Image? {
+        Image(systemName: "hand.tap")
+    }
+}
+
 /// One row of the 2-column tile grid: `[a, b, c]` → `(a, b), (c, nil)`.
 private struct TileRow: Identifiable {
     let first: ListModel
@@ -545,18 +579,38 @@ private enum HomeSheet: Identifiable {
     .sampleDataEnvironment()
 }
 
-/// The row of the list open next to the sidebar: the normal cell, outlined in the list's ink.
+/// The row of the list open next to the sidebar (iPad): the normal cell, outlined in the
+/// list's ink.
+///
+/// BUG-34: the cell and its outline have the section's own corners, the section's radius
+/// (`Radius.card`) on the first row's top and the last row's bottom, square in between,
+/// and the outline is concentric with them (radius minus its inset). A fixed 12 pt
+/// outline in a square fill was clipped by the section's larger corners.
+/// `ConcentricRectangle` doesn't help here: a List row background gets no container shape
+/// from its cell, so it resolved to square corners (checked on iOS 26.5).
 private struct SelectedListRowBackground: View {
     let list: ListModel
+    let position: SectionRowPosition
+
+    /// From the cell's edge to the middle of the 2 pt line.
+    private static let inset: CGFloat = 3
 
     var body: some View {
-        Rectangle()
+        shape(radius: Radius.card)
             .fill(Color(.secondarySystemGroupedBackground))
             .overlay {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(list.color.ink, lineWidth: 2)
-                    .padding(2)
+                shape(radius: Radius.card - Self.inset)
+                    .stroke(list.color.ink, lineWidth: 2)
+                    .padding(Self.inset)
             }
+    }
+
+    private func shape(radius: CGFloat) -> UnevenRoundedRectangle {
+        let top = position.roundsTop ? radius : 0
+        let bottom = position.roundsBottom ? radius : 0
+        return UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom,
+                                      bottomTrailingRadius: bottom, topTrailingRadius: top,
+                                      style: .continuous)
     }
 }
 

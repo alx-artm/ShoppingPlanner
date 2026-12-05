@@ -4,8 +4,10 @@
 //
 //  Watches the iCloud account (SC-10, DM-27) and the first CloudKit import (DM-28).
 //
-//  - Account: `CKContainer.accountStatus()` at launch and after every
-//    `.CKAccountChanged` (sign in / out while the app runs).
+//  - Account: `CKContainer.accountStatus()` at launch, after every
+//    `.CKAccountChanged` (sign in / out while the app runs) and every time the app
+//    returns to the foreground: iCloud can be turned off for this app in the Settings
+//    app, and coming back from there must show it (BUG-33).
 //  - Import: SwiftData syncs through `NSPersistentCloudKitContainer`, which posts
 //    `eventChangedNotification` for its setup / import / export events.
 //
@@ -17,6 +19,7 @@ import CloudKit
 import CoreData
 import Foundation
 import OSLog
+import UIKit
 
 @MainActor
 @Observable
@@ -83,6 +86,15 @@ final class ICloudSyncMonitor {
         isStarted = true
 
         observers.append(notificationCenter.addObserver(forName: .CKAccountChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                Task { await self.refreshAccountStatus() }
+            }
+        })
+        // BUG-33: back from the Settings app (iCloud → Sumwise off or on).
+        observers.append(notificationCenter.addObserver(
+            forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
+        ) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 Task { await self.refreshAccountStatus() }

@@ -49,7 +49,8 @@ final class ShareComposerUITests: XCTestCase {
     }
 
     /// SE-04a picker: active lists, pinned first, "New List…" last; SE-04/SE-06 a new list
-    /// changes the group and the currency; "New List…" saves into a new list.
+    /// changes the group and the currency; "New List…" (its List Info form, BUG-39) saves into a
+    /// new list named "New List" when left blank (BUG-36).
     @MainActor
     func testListPickerAndNewList() {
         let app = Self.launch(scenario: "appText")
@@ -72,30 +73,37 @@ final class ShareComposerUITests: XCTestCase {
 
         composer.listPicker.tap()
         app.buttons["share.newListRow"].waitAndTap()
+        let info = ListInfoScreen(app: app).waitUntilShown()
+        info.doneButton.waitAndTap()
+        info.nameField.waitToDisappear()
         let newListName = composer.newListName.waitToAppear()
-        XCTAssertEqual(newListName.value as? String, "Wishlist")
+        XCTAssertEqual(newListName.placeholderValue, "New List", "BUG-39: no \"Wishlist\" prefill")
+        XCTAssertEqual(newListName.value as? String, newListName.placeholderValue, "the name is empty")
         // Spec 14 SE-51: no group to pick, the row names the group Save creates.
         XCTAssertTrue(composer.groupPicker.waitToAppear().label.contains("Items (new)"), composer.groupPicker.label)
         composer.save.waitAndTap()
         composer.nameField.waitToDisappear()
 
         let home = HomeScreen(app: app).waitUntilShown()
-        home.open(row: "Wishlist").itemRow("KIVIK 3-seat sofa").waitToAppear()
+        home.open(row: "New List").itemRow("KIVIK 3-seat sofa").waitToAppear()
     }
 
-    /// SE-05: no active list → name field "Wishlist", no list picker; Save creates list + "Items" + item.
+    /// SE-05: no active list → an empty name field (placeholder "New List", BUG-39), no list picker,
+    /// List Info not opened by itself; Save creates "New List" + "Items" + item.
     @MainActor
     func testEmptyStoreCreatesAList() {
         let app = Self.launch(scenario: "appText", emptyStore: true)
         let composer = ShareComposer(app: app).waitUntilShown()
-        XCTAssertEqual(composer.newListName.waitToAppear().value as? String, "Wishlist")
+        let newListName = composer.newListName.waitToAppear()
+        XCTAssertEqual(newListName.value as? String, newListName.placeholderValue, "the name is empty")
+        XCTAssertFalse(ListInfoScreen(app: app).nameField.exists, "BUG-39: no List Info on launch")
         XCTAssertFalse(composer.listPicker.exists)
         XCTAssertTrue(composer.groupPicker.label.contains("Items (new)"), composer.groupPicker.label) // SE-51
         composer.save.waitAndTap()
         composer.nameField.waitToDisappear()
 
         let home = HomeScreen(app: app).waitUntilShown()
-        let list = home.open(row: "Wishlist")
+        let list = home.open(row: "New List")
         list.groupHeader("Items").waitToAppear()
         list.itemRow("KIVIK 3-seat sofa").waitToAppear()
     }
@@ -138,10 +146,11 @@ final class ShareComposerUITests: XCTestCase {
         list.reveal(list.itemRow("KIVIK 3-seat sofa"))
     }
 
-    /// Spec 14 SE-41, SE-43, SE-44, SE-46: "New List" mode's List Info row opens the app's List
-    /// Info form (create mode, no Delete); ✕ keeps the draft, ✓ shows the new name, currency and
-    /// budget in the composer; Save puts the list on Home, pinned, with its budget. The draft
-    /// rules (defaults, currency → price, retry) are unit tests (`ShareComposerTests`).
+    /// Spec 14 SE-41, SE-43, SE-44, SE-46, BUG-39: "New List…" in the list picker opens the app's
+    /// List Info form at once (create mode, no Delete); ✕ goes back to the picker with the list
+    /// picked before; ✓ shows the new name, currency and budget in the composer, and the List
+    /// Info row opens the same draft again; Save puts the list on Home, pinned, with its budget.
+    /// The draft rules (defaults, currency → price, retry) are unit tests (`ShareComposerTests`).
     @MainActor
     func testNewListInfoSetsTheNewList() {
         let app = Self.launch(scenario: "appText")
@@ -149,26 +158,21 @@ final class ShareComposerUITests: XCTestCase {
         XCTAssertFalse(composer.listInfo.exists, "SE-41: no List Info row for an existing list")
         composer.listPicker.waitAndTap()
         app.buttons["share.newListRow"].waitAndTap()
-        composer.listInfo.waitForValue("Wishlist, USD")
 
-        // ✕ throws the form's changes away (SE-44).
-        composer.listInfo.tap()
+        // ✕ throws the form's changes away (SE-44) and keeps the list picked before (BUG-39).
         var info = ListInfoScreen(app: app).waitUntilShown()
         XCTAssertTrue(app.navigationBars["New List"].exists)
-        XCTAssertEqual(info.nameField.value as? String, "Wishlist", "the inline name is the form's name")
+        XCTAssertEqual(info.nameField.value as? String, info.nameField.placeholderValue, "BUG-39: an empty name")
         XCTAssertFalse(info.deleteButton.exists, "SE-43: no Delete")
         info.pickColor("mint")
         info.cancelButton.waitAndTap()
         info.nameField.waitToDisappear()
-        composer.listInfo.waitForValue("Wishlist, USD")
+        app.buttons["share.listRow.Alex"].waitForSelected(true)
 
-        composer.listInfo.tap()
+        app.buttons["share.newListRow"].waitAndTap()
         info = ListInfoScreen(app: app).waitUntilShown()
         info.color("blue").waitForSelected(true)
-        // The name field is centered: tap its right end (inside the padding) so the deletes start
-        // after the text.
-        info.nameField.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        info.nameField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "Bathroom\n")
+        info.typeName("Bathroom")
         info.pickColor("mint")
         info.pickSymbol("bed.double")
         // The currency before the budget: with a budget, a change asks "Prices won't be converted".
@@ -184,6 +188,13 @@ final class ShareComposerUITests: XCTestCase {
         composer.newListName.waitForValue("Bathroom")
         XCTAssertTrue(composer.priceSymbol.label.hasSuffix("€"), composer.priceSymbol.label) // SE-45
         attachScreenshot(of: app, named: "composer-new-list-info")
+
+        // The List Info row stays for later edits: the same draft.
+        composer.listInfo.tap()
+        info = ListInfoScreen(app: app).waitUntilShown()
+        XCTAssertEqual(info.nameField.value as? String, "Bathroom", "the inline name is the form's name")
+        info.cancelButton.waitAndTap()
+        info.nameField.waitToDisappear()
         composer.save.waitAndTap()
         composer.nameField.waitToDisappear()
 
@@ -199,31 +210,29 @@ final class ShareComposerUITests: XCTestCase {
         let composer = ShareComposer(app: app).waitUntilShown()
         composer.listPicker.waitAndTap()
         app.buttons["share.newListRow"].waitAndTap()
-        composer.listInfo.waitAndTap()
         let info = ListInfoScreen(app: app).waitUntilShown()
         info.pickColor("mint")
         info.openCurrencyPicker().search("EUR").pick("EUR")
         info.doneButton.waitAndTap()
         info.nameField.waitToDisappear()
-        composer.listInfo.waitForValue("Wishlist, EUR")
+        composer.listInfo.waitForValue("New List, EUR")
 
         composer.listPicker.tap()
         app.buttons["share.listRow.Victoria"].waitAndTap()
         composer.listInfo.waitToDisappear()
         composer.listPicker.tap()
         app.buttons["share.newListRow"].waitAndTap()
-        composer.listInfo.waitForValue("Wishlist, EUR")
-        composer.listInfo.tap()
-        ListInfoScreen(app: app).waitUntilShown().color("mint").waitForSelected(true)
-        info.cancelButton.waitAndTap()
+        info.waitUntilShown().color("mint").waitForSelected(true)
+        info.doneButton.waitAndTap()
         info.nameField.waitToDisappear()
+        composer.listInfo.waitForValue("New List, EUR")
 
         composer.cancel.waitAndTap()
         composer.nameField.waitToDisappear()
         let home = HomeScreen(app: app).waitUntilShown()
         home.row("Eva").waitToAppear()
-        XCTAssertFalse(home.row("Wishlist").exists, "SE-09b: Cancel writes nothing")
-        XCTAssertFalse(home.card("Wishlist").exists)
+        XCTAssertFalse(home.row("New List").exists, "SE-09b: Cancel writes nothing")
+        XCTAssertFalse(home.card("New List").exists)
     }
 
     // MARK: - Safari page (PR 2)
@@ -378,7 +387,7 @@ final class ShareComposerUITests: XCTestCase {
     func testRussianAndDark() {
         let app = Self.launch(scenario: "appText", emptyStore: true, language: "ru", region: "ru_RU", dark: true)
         let composer = ShareComposer(app: app).waitUntilShown()
-        XCTAssertEqual(composer.newListName.waitToAppear().value as? String, "Хочу купить")
+        XCTAssertEqual(composer.newListName.waitToAppear().placeholderValue, "Новый список")
         XCTAssertTrue(app.navigationBars["Добавить в список"].exists)
         XCTAssertTrue(composer.priceSymbol.label.hasSuffix("₽"), composer.priceSymbol.label)
         composer.priceField.tap()

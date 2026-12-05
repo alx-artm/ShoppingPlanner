@@ -182,7 +182,8 @@ struct ShareComposerView: View {
     @ViewBuilder
     private var destinationRows: some View {
         if model.lists.isEmpty {
-            // SE-05: no active list → the extension creates one.
+            // SE-05: no active list → the extension creates one. List Info doesn't open by
+            // itself here (BUG-39): only an explicit "New List…" does; the row is one tap away.
             newListField
             newListInfoRow
             newGroupRow
@@ -273,7 +274,8 @@ struct ShareComposerView: View {
 
     private var newListField: some View {
         LabeledContent("New List Name") {
-            TextField("List name", text: $model.newListName)
+            // BUG-36: the name a blank list is saved with, as in List Info.
+            TextField("New List", text: $model.newListName)
                 .multilineTextAlignment(.trailing)
                 .focused($focus, equals: .newList)
                 .accessibilityIdentifier("share.newListName")
@@ -399,6 +401,10 @@ private struct ShareListLabel: View {
 private struct ShareListPicker: View {
     @Bindable var model: ShareComposerModel
     @Environment(\.dismiss) private var dismiss
+    /// "New List…" opens List Info at once (BUG-39), like "New Group…" opens its alert.
+    @State private var isCreatingList = false
+    /// ✓ was tapped: the picker closes once the form is gone.
+    @State private var didChooseNewList = false
 
     var body: some View {
         List {
@@ -419,8 +425,8 @@ private struct ShareListPicker: View {
                 .accessibilityIdentifier("share.listRow.\(list.name)")
             }
             Button {
-                model.destination = .newList
-                dismiss()
+                didChooseNewList = false
+                isCreatingList = true
             } label: {
                 Label("New List…", systemImage: "plus")
             }
@@ -428,6 +434,17 @@ private struct ShareListPicker: View {
         }
         .navigationTitle("List")
         .navigationBarTitleDisplayMode(.inline)
+        // BUG-39: ✓ makes the draft the new list and closes the picker after the form; ✕ keeps
+        // the picker open and the list as it was (like the New Group alert, SE-50). The form
+        // starts from the session's draft (SE-48).
+        .sheet(isPresented: $isCreatingList, onDismiss: {
+            if didChooseNewList { dismiss() }
+        }) {
+            ListInfoForm(draft: model.newListDraft, isNew: true) { draft in
+                model.chooseNewList(draft)
+                didChooseNewList = true
+            }
+        }
     }
 }
 

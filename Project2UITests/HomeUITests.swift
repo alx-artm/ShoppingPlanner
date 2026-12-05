@@ -31,6 +31,27 @@ final class HomeUITests: XCTestCase {
         XCTAssertLessThan(home.top(of: home.row("Eva")), home.top(of: home.row("Victoria")))
     }
 
+    /// BUG-35: the one-time tip on the first pinned tile says how to unpin; once closed, the
+    /// tile still opens its list with a tap (the tip is a popover, no gesture on the tile).
+    /// Full set only (nightly): every other launch hides tips, so this is the only test with it.
+    @MainActor
+    func testUnpinTipOnFirstTile() {
+        let app = Launch.app(showUnpinTip: true)
+        let home = HomeScreen(app: app).waitUntilShown()
+
+        let tip = app.staticTexts["Touch and hold a tile to unpin or edit it"].waitToAppear()
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            // On iPad (simulators 26.5 and 27.2) the tip's ✕ didn't close the popover under
+            // XCUITest; a tap outside it does, as for any popover.
+            app.otherElements["PopoverDismissRegion"].firstMatch.waitAndTap()
+        } else {
+            app.buttons["Close"].firstMatch.waitAndTap()
+        }
+        tip.waitToDisappear()
+
+        _ = home.open(card: "Alex")
+    }
+
     /// HM-08: swipe → Pin makes a tile, last in Pinned; HM-09: context menu → Unpin makes a row again,
     /// first in All Lists (HM-26).
     @MainActor

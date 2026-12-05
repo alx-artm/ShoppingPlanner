@@ -71,7 +71,8 @@ enum ICloudSyncStatus: Equatable, Sendable {
         case .checking, .offInThisBuild:
             "Data stays on this device."
         case .on:
-            "Your lists sync to your other devices signed in to the same Apple Account."
+            // BUG-33: no in-app switch; sync is turned off for the app in iOS Settings.
+            "Your lists sync to your other devices signed in to the same Apple Account. To turn off sync: Settings → [your name] → iCloud → Sumwise."
         case .noAccount:
             "Sign in to iCloud in the Settings app to sync your lists. Until then, data stays on this device."
         case .restricted:

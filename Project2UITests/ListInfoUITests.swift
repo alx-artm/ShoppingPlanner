@@ -38,7 +38,7 @@ final class ListInfoUITests: XCTestCase {
         var home = HomeScreen(app: app).waitUntilShown()
 
         let info = home.openNewList()
-        XCTAssertFalse(info.doneButton.isEnabled, "LI-01: ✓ is disabled without a name")
+        XCTAssertTrue(info.doneButton.isEnabled, "BUG-36: ✓ is enabled without a name (saved as \"New List\")")
         info.color("blue").waitForSelected(true) // LI-03 default color
         info.typeName("Kids Room")
         XCTAssertTrue(info.doneButton.isEnabled)

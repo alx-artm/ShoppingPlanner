@@ -58,6 +58,57 @@ final class SettingsUITests: XCTestCase {
         eva.total.waitForLabel("$180")
     }
 
+    /// BUG-32 / SC-11: the open Settings sheet follows each Appearance choice at once,
+    /// "Match device" included (it used to stay one choice behind). Checked by the colour of
+    /// the sheet's own pixels, so it works whether the simulator is in light or dark mode.
+    /// Full set only (nightly). Ends on "Match device": the choice is kept in UserDefaults.
+    @MainActor
+    func testAppearanceAppliesToOpenSheetAtOnce() {
+        let app = Launch.app()
+        let settings = HomeScreen(app: app).waitUntilShown().openSettings()
+        let picker = settings.appearancePicker.waitToAppear()
+        // A run that failed half-way may have left another choice behind.
+        app.buttons["Match device"].waitAndTap()
+        Thread.sleep(forTimeInterval: 1)
+        let device = sheetBrightness(app, picker)
+
+        app.buttons["Dark"].waitAndTap()
+        XCTAssertTrue(waitForBrightness(app, picker) { $0 < 0.35 }, "Dark: the sheet turns dark")
+        app.buttons["Light"].waitAndTap()
+        XCTAssertTrue(waitForBrightness(app, picker) { $0 > 0.75 }, "Light: the sheet turns light")
+        app.buttons["Match device"].waitAndTap()
+        XCTAssertTrue(waitForBrightness(app, picker) { abs($0 - device) < 0.1 },
+                      "Match device: the sheet is back to the device's appearance (\(device))")
+    }
+
+    /// Brightness (0…1) of a background pixel of the Appearance section, right under its top edge.
+    @MainActor
+    private func sheetBrightness(_ app: XCUIApplication, _ picker: XCUIElement) -> CGFloat {
+        let frame = picker.frame
+        let image = XCUIScreen.main.screenshot().image
+        guard let cgImage = image.cgImage else { return -1 }
+        let scale = image.scale
+        let x = Int((frame.maxX - 70) * scale), y = Int((frame.minY + 3) * scale)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        guard let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return -1 }
+        context.draw(cgImage, in: CGRect(x: -x, y: y - cgImage.height + 1, width: cgImage.width, height: cgImage.height))
+        return (CGFloat(pixel[0]) + CGFloat(pixel[1]) + CGFloat(pixel[2])) / (3 * 255)
+    }
+
+    /// Polls the brightness for a few seconds: the switch animates.
+    @MainActor
+    private func waitForBrightness(_ app: XCUIApplication, _ picker: XCUIElement,
+                                   _ condition: (CGFloat) -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(5)
+        repeat {
+            if condition(sheetBrightness(app, picker)) { return true }
+            Thread.sleep(forTimeInterval: 0.25)
+        } while Date() < deadline
+        return false
+    }
+
     /// Spec 07 "Layout": the General / iCloud / About rows exist; SC-03 search by symbol.
     @MainActor
     func testSettingsRowsAndPickerSearchBySymbol() {

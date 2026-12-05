@@ -192,3 +192,18 @@ struct HomeSectionsTests {
         #expect(sections.isEmpty)
     }
 }
+
+@Suite("Selected row corners (BUG-34)", .tags(.home))
+struct SectionRowPositionTests {
+    @Test("the first row has the section's top corners, the last its bottom ones, a single row both",
+          arguments: [
+            (0, 1, true, true),
+            (0, 3, true, false), (1, 3, false, false), (2, 3, false, true),
+            (0, 2, true, false), (1, 2, false, true),
+          ])
+    func corners(index: Int, count: Int, top: Bool, bottom: Bool) {
+        let position = SectionRowPosition(index: index, count: count)
+        #expect(position.roundsTop == top)
+        #expect(position.roundsBottom == bottom)
+    }
+}

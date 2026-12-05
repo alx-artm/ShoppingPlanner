@@ -153,7 +153,8 @@ struct ListInfoForm: View {
                               color: draft.color, diameter: previewDiameter)
                     .shadow(color: draft.color.color.opacity(0.35), radius: 8, y: 4)
 
-                TextField("List Name", text: $draft.name)
+                // BUG-36: the placeholder is the name a blank list is saved with.
+                TextField("New List", text: $draft.name)
                     .font(.title2.bold())
                     .multilineTextAlignment(.center)
                     .submitLabel(.done)
