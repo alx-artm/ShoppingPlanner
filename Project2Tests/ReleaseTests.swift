@@ -83,7 +83,10 @@ struct BuiltBundleTests {
     func versionsMatch() throws {
         let appInfo = info(app)
         let extensionInfo = info(try shareExtension())
-        #expect(appInfo["CFBundleShortVersionString"] as? String == "1.0")
+        // A release version, not a fixed number: a release commit only bumps the project
+        // settings (lesson 38), it must not need a test edit too.
+        let version = try #require(appInfo["CFBundleShortVersionString"] as? String)
+        #expect(version.wholeMatch(of: /\d+\.\d+(\.\d+)?/) != nil, "\(version)")
         for key in ["CFBundleShortVersionString", "CFBundleVersion"] {
             let appValue = try #require(appInfo[key] as? String)
             #expect(extensionInfo[key] as? String == appValue, "\(key)")
