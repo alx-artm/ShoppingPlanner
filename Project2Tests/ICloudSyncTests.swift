@@ -40,25 +40,27 @@ struct ICloudSyncStatusTests {
         #expect(ICloudSyncStatus(accountStatus: account, isSyncActive: false) == .offInThisBuild)
     }
 
-    @Test("SC-10 only .on says On; account problems offer the system Settings, a build without iCloud doesn't")
+    /// Every status the row can show.
+    static let allStatuses: [ICloudSyncStatus] = [
+        .checking, .on, .noAccount, .restricted, .temporarilyUnavailable, .couldNotDetermine,
+        .offInThisBuild, .onNextLaunch,
+    ]
+
+    @Test("SC-10 only .on says On; every other settled status says Off")
     func rowContent() {
         #expect(ICloudSyncStatus.on.isOn)
-        let off: [ICloudSyncStatus] = [.noAccount, .restricted, .temporarilyUnavailable, .couldNotDetermine, .offInThisBuild]
+        let off: [ICloudSyncStatus] = [.noAccount, .restricted, .temporarilyUnavailable, .couldNotDetermine,
+                                       .offInThisBuild, .onNextLaunch]
         for status in off {
             #expect(!status.isOn)
             #expect(String(localized: status.valueText) == String(localized: "Off"), "\(status)")
-        }
-        #expect(ICloudSyncStatus.on.offersSystemSettings == false)
-        #expect(ICloudSyncStatus.checking.offersSystemSettings == false)
-        #expect(ICloudSyncStatus.offInThisBuild.offersSystemSettings == false)
-        for status in [ICloudSyncStatus.noAccount, .restricted, .temporarilyUnavailable, .couldNotDetermine] {
-            #expect(status.offersSystemSettings, "\(status)")
         }
     }
 
     @Test("SC-10 every state has its own explanation", .englishUI)
     func footers() {
-        let texts = [ICloudSyncStatus.on, .noAccount, .restricted, .temporarilyUnavailable, .couldNotDetermine]
+        let texts = [ICloudSyncStatus.on, .noAccount, .restricted, .temporarilyUnavailable, .couldNotDetermine,
+                     .onNextLaunch]
             .map { String(localized: $0.footerText) }
         #expect(Set(texts).count == texts.count)
         #expect(String(localized: ICloudSyncStatus.offInThisBuild.footerText) == "Data stays on this device.")
@@ -69,6 +71,31 @@ struct ICloudSyncStatusTests {
     func turnOffPath() {
         let footer = String(localized: ICloudSyncStatus.on.footerText)
         #expect(footer.contains("To turn off sync: Settings → [your name] → iCloud → Sumwise."))
+    }
+
+    @Test("BUG-41 iCloud off: the footer gives the path to turn sync on and keeps 'data stays on this device'")
+    func turnOnPath() throws {
+        let key = ICloudSyncStatus.noAccount.footerText.key
+        let en = try ListStatusTextTests.languageBundle("en").localizedString(forKey: key, value: nil, table: nil)
+        let ru = try ListStatusTextTests.languageBundle("ru").localizedString(forKey: key, value: nil, table: nil)
+        #expect(en == "Data stays on this device. To turn on sync: Settings → [your name] → iCloud → Sumwise. "
+                + "Not signed in? Sign in to iCloud in Settings.")
+        #expect(ru == "Данные хранятся на этом устройстве. Чтобы включить синхронизацию: Настройки → [ваше имя] → "
+                + "iCloud → Sumwise. Не вошли в iCloud? Войдите в Настройках.")
+    }
+
+    @Test("BUG-41 no status points to a button: no footer mentions one, every status has text")
+    func textOnly() throws {
+        for language in ["en", "ru"] {
+            let bundle = try ListStatusTextTests.languageBundle(language)
+            for status in Self.allStatuses {
+                let footer = bundle.localizedString(forKey: status.footerText.key, value: nil, table: nil)
+                #expect(!footer.isEmpty, "\(language) \(status)")
+                #expect(footer != status.footerText.key || language == "en", "\(language) \(status) is translated")
+                #expect(!footer.localizedCaseInsensitiveContains("Open Settings"), "\(language) \(status)")
+                #expect(!footer.localizedCaseInsensitiveContains("Открыть Настройки"), "\(language) \(status)")
+            }
+        }
     }
 
     @Test("UI test override names are the CKAccountStatus case names")
@@ -214,7 +241,6 @@ final class ICloudSyncMonitorTests {
         let monitor = monitor(account)
         await monitor.refreshAccountStatus()
         #expect(monitor.status == .couldNotDetermine)
-        #expect(monitor.status.offersSystemSettings)
     }
 
     @Test("start() twice observes once: one CKAccountChanged → one refresh")

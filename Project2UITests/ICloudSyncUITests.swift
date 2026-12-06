@@ -3,9 +3,9 @@
 //  Project2UITests
 //
 //  M6 without CloudKit: the account status is fixed by `-UITestsICloudStatus`,
-//  the store stays in memory. Settings' iCloud row On / Off with the Settings button
-//  (spec 07 SC-10) and the empty Home on a first launch (DM-28). Every status → text /
-//  button and "no account → no wait" are unit-tested in ICloudSyncTests (M7.6).
+//  the store stays in memory. Settings' iCloud row On / Off with the path in iOS Settings,
+//  no button (spec 07 SC-10, BUG-41), and the empty Home on a first launch (DM-28). Every
+//  status → text and "no account → no wait" are unit-tested in ICloudSyncTests (M7.6).
 //  Real two-device sync (DM-26, DM-29...DM-31) is a manual test.
 //  BUG-38 (spec 15): the "Keep / Delete" question when the iCloud account is gone. Which
 //  launch asks, and what each answer does to the store, is unit-tested in LaunchDecisionTests;
@@ -37,14 +37,15 @@ final class ICloudSyncUITests: XCTestCase {
         XCTAssertFalse(settings.icloudOpenSettings.exists, "nothing to fix while sync is on")
     }
 
-    /// SC-10 / DM-27: not signed in → "Off", why, and a way to the system Settings.
+    /// SC-10 / DM-27 / BUG-41: not signed in → "Off" and the path to turn sync on, no button
+    /// (a public link opens only Sumwise's page in iOS Settings, which has no iCloud switch).
     @MainActor
-    func testNoAccountShowsOffWithReasonAndSettingsButton() {
+    func testNoAccountShowsOffWithPathAndNoButton() {
         let settings = settings(iCloudStatus: "noAccount")
         settings.icloudStatus.waitForLabel(containing: "Off")
-        settings.icloudFooter.waitForLabel(containing: "Sign in to iCloud")
-        settings.icloudOpenSettings.waitToAppear()
-        XCTAssertTrue(settings.icloudOpenSettings.isHittable)
+        settings.icloudFooter.waitForLabel(containing: "To turn on sync: Settings → [your name] → iCloud → Sumwise.")
+        XCTAssertTrue(settings.icloudFooter.label.contains("Sign in to iCloud"), settings.icloudFooter.label)
+        XCTAssertFalse(settings.icloudOpenSettings.exists, "BUG-41: no Open Settings button")
     }
 
     /// SC-10 in Russian.
@@ -52,8 +53,8 @@ final class ICloudSyncUITests: XCTestCase {
     func testRussianTexts() {
         let settings = settings(iCloudStatus: "noAccount", language: "ru", region: "ru_RU")
         settings.icloudStatus.waitForLabel(containing: "Выкл.")
-        settings.icloudFooter.waitForLabel(containing: "войдите в iCloud")
-        settings.icloudOpenSettings.waitForLabel("Открыть Настройки")
+        settings.icloudFooter.waitForLabel(containing: "Чтобы включить синхронизацию: Настройки → [ваше имя] → iCloud → Sumwise.")
+        XCTAssertFalse(settings.icloudOpenSettings.exists, "BUG-41: no Open Settings button")
     }
 
     /// DM-28: an empty first launch with iCloud on waits for the lists instead of the onboarding.

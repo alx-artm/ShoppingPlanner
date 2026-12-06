@@ -100,7 +100,7 @@ jobs:
               -only-testing:Project2UITests/ListDetailLayoutUITests/testItemAmountUnderNameAtAccessibilitySize
               -only-testing:Project2UITests/ArchiveUITests/testArchiveWithSwipeThenRestoreFromArchive
               -only-testing:Project2UITests/SettingsUITests/testPickEuroThenNewListUsesEuroAndSeedListsKeepTheirCurrency
-              -only-testing:Project2UITests/ICloudSyncUITests/testNoAccountShowsOffWithReasonAndSettingsButton
+              -only-testing:Project2UITests/ICloudSyncUITests/testNoAccountShowsOffWithPathAndNoButton
               -only-testing:Project2UITests/ICloudSyncUITests/testICloudOffAsksAndKeepShowsTheLists
               -only-testing:Project2UITests/ItemDetailsUITests/testDoneSavesPriceAndQuantity
               -only-testing:Project2UITests/ItemDetailsUITests/testPricePrefixStaysNextToTheAmount

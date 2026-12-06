@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Data stays on this device. To turn on sync: Settings → [your name] → iCloud → Sumwise. Not signed in? Sign in to iCloud in Settings." : {
+      "comment" : "Settings, iCloud footer: no iCloud account, or iCloud off for this app (BUG-41). The path in the iOS Settings app to turn on iCloud for this app.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Данные хранятся на этом устройстве. Чтобы включить синхронизацию: Настройки → [ваше имя] → iCloud → Sumwise. Не вошли в iCloud? Войдите в Настройках."
+          }
+        }
+      }
+    },
     "Delete from This Device" : {
       "comment" : "Launch question button (BUG-38): delete the local copy; iCloud keeps its copy.",
       "localizations" : {
@@ -2164,17 +2175,6 @@
         }
       }
     },
-    "Open Settings" : {
-      "comment" : "Settings, iCloud section: opens the app's page in the system Settings app.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Открыть Настройки"
-          }
-        }
-      }
-    },
     "Open the app and try again." : {
       "comment" : "Share Extension: advice under \"isn't available right now\".",
       "localizations" : {
@@ -2753,17 +2753,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показывает одну строку"
-          }
-        }
-      }
-    },
-    "Sign in to iCloud in the Settings app to sync your lists. Until then, data stays on this device." : {
-      "comment" : "Settings, iCloud footer: no iCloud account.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Чтобы синхронизировать списки, войдите в iCloud в приложении «Настройки». До тех пор данные хранятся только на этом устройстве."
           }
         }
       }

@@ -99,11 +99,11 @@ struct SettingsView: View {
     }
 }
 
-/// SC-10 / DM-27: "On" or "Off" with the reason; an account problem offers the system Settings.
+/// SC-10 / DM-27: "On" or "Off" with the reason and, where it helps, the path in iOS Settings.
+/// No button (BUG-41): the only public link opens Sumwise's own page in Settings, which has no iCloud switch.
 /// The status follows `CKAccountChanged` through `ICloudSyncMonitor`.
 private struct ICloudSection: View {
     let status: ICloudSyncStatus
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         Section {
@@ -114,17 +114,6 @@ private struct ICloudSection: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("settings.icloudStatus")
-
-            if status.offersSystemSettings {
-                // There is no public link to the iCloud pane: this opens the app's page in Settings,
-                // one level below the Apple Account at the top.
-                Button("Open Settings") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) {
-                        openURL(url)
-                    }
-                }
-                .accessibilityIdentifier("settings.icloudOpenSettings")
-            }
         } header: {
             Text(verbatim: "iCloud")
         } footer: {
