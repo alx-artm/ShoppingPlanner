@@ -60,7 +60,7 @@ struct TipJarView: View {
         .accessibilityIdentifier("tipJar.list")
         .navigationTitle("Support the Developer")
         .navigationBarTitleDisplayMode(.inline)
-        .alert(Text(tipJar.alert?.title ?? ""), isPresented: isAlertShown, presenting: tipJar.alert) { _ in
+        .alert(tipJar.alert.map { Text($0.title) } ?? Text(verbatim: ""), isPresented: isAlertShown, presenting: tipJar.alert) { _ in
             Button("OK") {}
                 .accessibilityIdentifier("tipJar.alert.ok")
         } message: { alert in
