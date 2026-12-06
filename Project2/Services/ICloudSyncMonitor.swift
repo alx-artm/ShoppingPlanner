@@ -19,6 +19,7 @@ import CloudKit
 import CoreData
 import Foundation
 import OSLog
+import Synchronization
 import UIKit
 
 @MainActor
@@ -38,6 +39,8 @@ final class ICloudSyncMonitor {
     static let hasImportedKey = "iCloudSync.hasFinishedFirstImport"
 
     let isSyncActive: Bool
+    /// Whether this launch opened the store with CloudKit (`LaunchDecision`, BUG-38).
+    let storeSyncs: Bool
     private(set) var status: ICloudSyncStatus
     private(set) var hasEverImported: Bool
     private(set) var importFinishedThisLaunch = false
@@ -60,12 +63,16 @@ final class ICloudSyncMonitor {
 
     /// - Parameters:
     ///   - accountStatus: `nil` when this build doesn't sync: the status is `.offInThisBuild`.
+    ///   - storeSyncs: `false` when this launch opened the store without CloudKit although the
+    ///     build syncs (BUG-38): an account that becomes available reads `.onNextLaunch`.
     ///   - firstImportWait: how long an empty Home may wait for the first import (DM-28);
     ///     `nil` never waits.
-    init(accountStatus: AccountStatusProvider?, firstImportWait: Duration? = FirstImportWait.limit,
+    init(accountStatus: AccountStatusProvider?, storeSyncs: Bool = true,
+         firstImportWait: Duration? = FirstImportWait.limit,
          defaults: UserDefaults = .standard, notificationCenter: NotificationCenter = .default) {
         self.accountStatus = accountStatus
         self.isSyncActive = accountStatus != nil
+        self.storeSyncs = storeSyncs
         self.status = accountStatus == nil ? .offInThisBuild : .checking
         self.firstImportWait = firstImportWait
         self.firstImportTimedOut = firstImportWait == nil
@@ -123,7 +130,7 @@ final class ICloudSyncMonitor {
     func refreshAccountStatus() async {
         guard let accountStatus else { return }
         do {
-            status = ICloudSyncStatus(accountStatus: try await accountStatus(), isSyncActive: true)
+            status = ICloudSyncStatus(accountStatus: try await accountStatus(), isSyncActive: true, storeSyncs: storeSyncs)
         } catch {
             logger.error("iCloud account status failed: \(error.localizedDescription, privacy: .public)")
             status = .couldNotDetermine
@@ -173,7 +180,8 @@ extension ICloudSyncMonitor {
     /// - `-UITests -UITestsICloudStatus <name>`: that status, no CloudKit (SC-10 UI tests);
     ///   with `-UITestsICloudFirstImportSeconds N` an empty Home waits N seconds (DM-28).
     /// - Otherwise (unit tests, other UI tests, unsigned build): `.offInThisBuild`.
-    static func forLaunch(location: StoreLocation?) -> ICloudSyncMonitor {
+    /// - Parameter storeSyncs: whether this launch opened the store with CloudKit (BUG-38).
+    static func forLaunch(location: StoreLocation?, storeSyncs: Bool = true) -> ICloudSyncMonitor {
         if LaunchConfiguration.isUITesting {
             guard let name = LaunchConfiguration.iCloudStatusOverride,
                   let fixed = ICloudSyncStatus.accountStatus(named: name) else {
@@ -191,7 +199,29 @@ extension ICloudSyncMonitor {
         let identifier = SyncConfig.cloudKitContainerIdentifier
         return ICloudSyncMonitor(accountStatus: {
             try await CKContainer(identifier: identifier).accountStatus()
-        })
+        }, storeSyncs: storeSyncs)
+    }
+
+    /// BUG-38: the account asked before the store is opened (`LaunchDecision`).
+    /// `.unknown` when CloudKit fails or doesn't answer within `timeout`: the launch then
+    /// stays local instead of risking a purge.
+    nonisolated static func launchAccount(timeout: Duration = .seconds(3),
+                                          accountStatus: @escaping AccountStatusProvider = {
+                                              try await CKContainer(identifier: SyncConfig.cloudKitContainerIdentifier).accountStatus()
+                                          }) async -> ICloudAccount {
+        // Not a task group: a group waits for every child at its end, so a CloudKit call that
+        // ignores cancellation would hold the launch past the timeout. The loser keeps running
+        // unobserved; whichever finishes first answers.
+        await withCheckedContinuation { continuation in
+            let answer = FirstAnswer(continuation)
+            Task {
+                do { answer.give(ICloudAccount(try await accountStatus())) } catch { answer.give(.unknown) }
+            }
+            Task {
+                try? await Task.sleep(for: timeout)
+                answer.give(.unknown)
+            }
+        }
     }
 
     /// Fresh, empty defaults for a UI test launch (the "first import done" mark never sticks).
@@ -200,5 +230,22 @@ extension ICloudSyncMonitor {
         let defaults = UserDefaults(suiteName: suiteName) ?? .standard
         defaults.removePersistentDomain(forName: suiteName)
         return defaults
+    }
+}
+
+/// Resumes a continuation with the first answer given; later answers are dropped.
+private final class FirstAnswer: Sendable {
+    private let continuation: Mutex<CheckedContinuation<ICloudAccount, Never>?>
+
+    init(_ continuation: CheckedContinuation<ICloudAccount, Never>) {
+        self.continuation = Mutex(continuation)
+    }
+
+    func give(_ account: ICloudAccount) {
+        let first = continuation.withLock { stored in
+            defer { stored = nil }
+            return stored
+        }
+        first?.resume(returning: account)
     }
 }
