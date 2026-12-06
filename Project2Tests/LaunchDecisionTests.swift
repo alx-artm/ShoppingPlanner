@@ -146,7 +146,6 @@ struct LaunchDecisionTests {
         let status = ICloudSyncStatus(accountStatus: .available, isSyncActive: true, storeSyncs: false)
         #expect(status == .onNextLaunch)
         #expect(!status.isOn)
-        #expect(!status.offersSystemSettings)
         #expect(!FirstImportWait.isWaiting(status: status, hasEverImported: false,
                                            importFinishedThisLaunch: false, timedOut: false))
         // Other statuses don't depend on the store.

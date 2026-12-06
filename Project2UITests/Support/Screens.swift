@@ -436,7 +436,7 @@ struct SettingsScreen {
     var icloudStatus: XCUIElement { app.descendants(matching: .any)["settings.icloudStatus"].firstMatch }
     /// The explanation under the iCloud row.
     var icloudFooter: XCUIElement { app.descendants(matching: .any)["settings.icloudFooter"].firstMatch }
-    /// Shown only when the account is the reason sync is off.
+    /// Removed in BUG-41; kept as a query so tests can check it never comes back.
     var icloudOpenSettings: XCUIElement { app.buttons["settings.icloudOpenSettings"] }
     var version: XCUIElement { app.descendants(matching: .any)["settings.version"].firstMatch }
     /// About links (spec 13 AS-12). Rate exists only once `AppLinks.appStoreID` is set.

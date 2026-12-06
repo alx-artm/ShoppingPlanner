@@ -70,7 +70,7 @@ enum ICloudSyncStatus: Equatable, Sendable {
         }
     }
 
-    /// The explanation under the row (SC-10 "Off с пояснением").
+    /// The explanation under the row (SC-10 "Off с пояснением"). Text only, no button (BUG-41).
     var footerText: LocalizedStringResource {
         switch self {
         case .checking, .offInThisBuild:
@@ -79,7 +79,9 @@ enum ICloudSyncStatus: Equatable, Sendable {
             // BUG-33: no in-app switch; sync is turned off for the app in iOS Settings.
             "Your lists sync to your other devices signed in to the same Apple Account. To turn off sync: Settings → [your name] → iCloud → Sumwise."
         case .noAccount:
-            "Sign in to iCloud in the Settings app to sync your lists. Until then, data stays on this device."
+            // BUG-41: no button. A public link opens only Sumwise's own page in iOS Settings,
+            // which has no iCloud switch; signed out and "off for Sumwise" look the same (spec 15 §3).
+            "Data stays on this device. To turn on sync: Settings → [your name] → iCloud → Sumwise. Not signed in? Sign in to iCloud in Settings."
         case .restricted:
             "iCloud is restricted on this device, for example by Screen Time. Data stays on this device."
         case .temporarilyUnavailable:
@@ -88,15 +90,6 @@ enum ICloudSyncStatus: Equatable, Sendable {
             "Couldn't check iCloud. Data stays on this device."
         case .onNextLaunch:
             "iCloud is available again. Sync turns on the next time you open Sumwise."
-        }
-    }
-
-    /// SC-10: an "Off" caused by the account offers a button to the system Settings.
-    /// Not for a build without iCloud: Settings can't change that.
-    var offersSystemSettings: Bool {
-        switch self {
-        case .noAccount, .restricted, .temporarilyUnavailable, .couldNotDetermine: true
-        case .checking, .on, .offInThisBuild, .onNextLaunch: false
         }
     }
 }
