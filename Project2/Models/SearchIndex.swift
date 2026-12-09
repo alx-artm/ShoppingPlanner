@@ -36,6 +36,8 @@ struct SearchIndex: Equatable, Sendable {
         /// The link's host as the row shows it ("ikea.com"), `nil` without a web link. Never
         /// the path or the query, and never the page title (SR-04).
         var host: String?
+        /// The web link, for the result's "Open Link" (SR-18). Not searched.
+        var link: URL?
         var isComplete = false
         var isMustHave = false
         /// Price × quantity, `nil` without a price.
@@ -146,11 +148,12 @@ extension SearchIndex {
                            color: list.color, currencyCode: list.currencyCode, isArchived: list.isArchived),
             groups: list.sortedGroups.map { group in
                 GroupSource(id: group.uuid, name: group.name, items: group.sortedItems.map { item in
-                    ItemSource(id: item.uuid, name: item.name, notes: item.notes,
-                               // Only a stored link is parsed; most items have none.
-                               host: item.urlString.isEmpty ? nil : ItemLink.displayHost(of: item.urlString),
-                               isComplete: item.isComplete, isMustHave: item.isMustHave,
-                               lineTotal: item.lineTotal)
+                    // Only a stored link is parsed; most items have none.
+                    let link = item.urlString.isEmpty ? nil : ItemLink.url(from: item.urlString)
+                    return ItemSource(id: item.uuid, name: item.name, notes: item.notes,
+                                      host: link.flatMap(ItemLink.displayHost(of:)), link: link,
+                                      isComplete: item.isComplete, isMustHave: item.isMustHave,
+                                      lineTotal: item.lineTotal)
                 })
             }
         )

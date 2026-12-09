@@ -21,8 +21,12 @@
 //  has nothing else to edit: a list's details are "List Info" (HM-36).
 //
 //  Archived lists (spec 10) are not in Pinned / All Lists. The last section is
-//  one "Archive N" row that opens the Archive in this column; while searching,
-//  matching archived lists show in an "In Archive" section instead (AR-20).
+//  one "Archive N" row that opens the Archive in this column.
+//
+//  Search (spec 16): lists, groups and items by name, items also by note and link host.
+//  While searching, the sections are Lists · Groups · Items · In Archive (SR-09); a group or
+//  item result opens its list. The matching is in `SearchResults`, the index is kept by
+//  `SearchIndexCache` and rebuilt only when the data changes (SR-50).
 //
 
 import SwiftData
@@ -36,12 +40,19 @@ struct HomeView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
+    @Environment(\.openURL) private var openURL
+    @Environment(\.linkOpener) private var linkOpener
     /// Regular width only: the open list is outlined (BUG-34, BUG-37).
     @Environment(\.showsListSelection) private var showsListSelection
 
     @Query private var lists: [ListModel]
 
+    /// The text in the search field.
     @State private var query = ""
+    /// `query` once typing paused (SR-50): what the results are for.
+    @State private var searchedQuery = ""
+    /// The search index, rebuilt only when the data changes (SR-50).
+    @State private var searchCache = SearchIndexCache()
     @State private var editMode: EditMode = .inactive
     @State private var sheet: HomeSheet?
     @State private var listToDelete: ListModel?
@@ -52,11 +63,82 @@ struct HomeView: View {
 
     var body: some View {
         @Bindable var navigation = navigation
-        let sections = HomeSections(lists: lists, query: query)
+        let sections = HomeSections(lists: lists)
+        // Spec 16: while searching, Home shows result sections instead of its own (SR-09).
+        let results = searchCache.results(for: lists, query: searchedQuery)
 
         // BUG-37: in reorder mode a tap selects nothing (a constant `nil`), so no list is
         // opened or left selected when the mode ends; the open list (iPad) stays open.
         List(selection: editMode.isEditing ? .constant(nil) : $navigation.selectedListID) {
+            if results.isSearching {
+                searchResults(results)
+            } else {
+                homeSections(sections)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .environment(\.editMode, $editMode)
+        .overlay {
+            if lists.isEmpty {
+                if iCloudSync.isLookingForFirstImport {
+                    lookingForICloudListsState
+                } else {
+                    emptyState
+                }
+            } else if results.isSearching && results.isEmpty {
+                ContentUnavailableView.search(text: searchedQuery)
+            }
+        }
+        .navigationTitle("Lists")
+        // M7.5: nothing to search before the first list (HM-14 empty state).
+        // SR-56: on regular width the field stays at the top of the sidebar.
+        .listSearch(text: $query, isEnabled: !lists.isEmpty, alwaysVisible: showsListSelection)
+        // SR-50: results follow the field 150 ms after the last key; clearing is immediate.
+        .task(id: query) {
+            if !SearchMatcher.words(of: query).isEmpty {
+                try? await Task.sleep(for: SearchResults.typingPause)
+                guard !Task.isCancelled else { return }
+            }
+            searchedQuery = query
+        }
+        .toolbar { toolbar }
+        // HM-35: a list deleted elsewhere (the detail column on iPad) can leave nothing to reorder.
+        .onChange(of: canReorder) { _, canReorder in
+            if !canReorder { editMode = .inactive }
+        }
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .newList(let draft):
+                ListInfoView(mode: .create(draft))
+            case .editList(let list):
+                ListInfoView(mode: .edit(list))
+            case .templates:
+                TemplatePickerView { template in
+                    // Replacing the item closes the picker and opens List Info (LI-12).
+                    self.sheet = .newList(ListDraft(template: template, currencyCode: store.defaultCurrencyCode))
+                }
+            case .settings:
+                SettingsView()
+            }
+        }
+        .deleteListConfirmation($listToDelete, identifierPrefix: "home") { list in
+            // Closes the detail first if this list is open there (HM-10, DM-18).
+            navigation.requestDeletion(of: list, using: store)
+        }
+        // A `sumwise://template/…` link (HT-12): the same List Info as From Template → pick.
+        // `initial`: on a cold launch the URL can arrive before Home is on screen. With a
+        // sheet or the delete dialog already up the link does nothing (HT-13).
+        .onChange(of: navigation.requestedTemplate, initial: true) {
+            let homeIsBusy = sheet != nil || listToDelete != nil
+            if let template = navigation.takeTemplateRequest(homeIsBusy: homeIsBusy) {
+                sheet = .newList(ListDraft(template: template, currencyCode: store.defaultCurrencyCode))
+            }
+        }
+    }
+
+    /// Home without a query: Pinned, All Lists, the Archive row (spec 02, spec 10).
+    @ViewBuilder
+    private func homeSections(_ sections: HomeSections) -> some View {
             if !sections.pinned.isEmpty {
                 Section {
                     if showsPinnedAsRows {
@@ -103,77 +185,131 @@ struct HomeView: View {
                 }
             }
 
-            if !sections.archiveMatches.isEmpty {
-                Section {
-                    ForEach(sections.archiveMatches) { list in
-                        ArchivedListRow(list: list) { listToDelete = list }
-                    }
-                } header: {
-                    Text("In Archive")
-                        .accessibilityIdentifier("home.searchArchiveSection")
-                }
-            }
-
             // AR-09: not a list (no selection, swipe, menu or reordering), hidden in reorder mode.
             if sections.showsArchiveRow && !editMode.isEditing {
                 Section {
                     archiveRow(count: sections.archivedCount)
                 }
             }
-        }
-        .listStyle(.insetGrouped)
-        .environment(\.editMode, $editMode)
-        .overlay {
-            if lists.isEmpty {
-                if iCloudSync.isLookingForFirstImport {
-                    lookingForICloudListsState
-                } else {
-                    emptyState
+    }
+
+    /// The query is not blank: no reordering in the results (SR-17).
+    private var isSearching: Bool {
+        !SearchMatcher.words(of: query).isEmpty
+    }
+
+    // MARK: - Search results (spec 16)
+
+    /// SR-09: Lists, Groups, Items, In Archive; empty sections are left out. Lists are rows,
+    /// pinned ones too, with their Home swipes and menu (SR-10, D-4).
+    @ViewBuilder
+    private func searchResults(_ results: SearchResults) -> some View {
+        let models = Dictionary(lists.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
+        if !results.lists.isEmpty {
+            let found = results.lists.compactMap { models[$0.id] }
+            Section {
+                ForEach(found) { list in
+                    row(list, in: found)
                 }
-            } else if sections.showsNoSearchResults {
-                ContentUnavailableView.search(text: query)
+            } header: {
+                resultsHeader(Text("Lists"), identifier: "home.searchListsSection")
             }
         }
-        .navigationTitle("Lists")
-        // M7.5: nothing to search before the first list (HM-14 empty state).
-        .listSearch(text: $query, isEnabled: !lists.isEmpty)
-        .toolbar { toolbar }
-        // HM-35: a list deleted elsewhere (the detail column on iPad) can leave nothing to reorder.
-        .onChange(of: canReorder) { _, canReorder in
-            if !canReorder { editMode = .inactive }
-        }
-        .sheet(item: $sheet) { sheet in
-            switch sheet {
-            case .newList(let draft):
-                ListInfoView(mode: .create(draft))
-            case .editList(let list):
-                ListInfoView(mode: .edit(list))
-            case .templates:
-                TemplatePickerView { template in
-                    // Replacing the item closes the picker and opens List Info (LI-12).
-                    self.sheet = .newList(ListDraft(template: template, currencyCode: store.defaultCurrencyCode))
-                }
-            case .settings:
-                SettingsView()
+        if !results.groups.isEmpty {
+            Section {
+                ForEach(results.groups) { groupResult($0) }
+            } header: {
+                resultsHeader(Text("Groups", comment: "Home search results: header of the section with matching groups."),
+                              identifier: "home.searchGroupsSection")
             }
         }
-        .deleteListConfirmation($listToDelete, identifierPrefix: "home") { list in
-            // Closes the detail first if this list is open there (HM-10, DM-18).
-            navigation.requestDeletion(of: list, using: store)
+        if !results.items.isEmpty {
+            Section {
+                ForEach(results.items) { itemResult($0) }
+            } header: {
+                resultsHeader(Text("Items"), identifier: "home.searchItemsSection")
+            }
         }
-        // A `sumwise://template/…` link (HT-12): the same List Info as From Template → pick.
-        // `initial`: on a cold launch the URL can arrive before Home is on screen. With a
-        // sheet or the delete dialog already up the link does nothing (HT-13).
-        .onChange(of: navigation.requestedTemplate, initial: true) {
-            let homeIsBusy = sheet != nil || listToDelete != nil
-            if let template = navigation.takeTemplateRequest(homeIsBusy: homeIsBusy) {
-                sheet = .newList(ListDraft(template: template, currencyCode: store.defaultCurrencyCode))
+        // SR-14: everything of archived lists, last: their lists (with the Archive's actions,
+        // AR-18), then groups, then items.
+        if results.hasArchivedResults {
+            Section {
+                ForEach(results.archivedLists.compactMap { models[$0.id] }) { list in
+                    ArchivedListRow(list: list) { listToDelete = list }
+                }
+                ForEach(results.archivedGroups) { groupResult($0) }
+                ForEach(results.archivedItems) { itemResult($0) }
+            } header: {
+                resultsHeader(Text("In Archive"), identifier: "home.searchArchiveSection")
             }
         }
     }
 
-    private var isSearching: Bool {
-        !query.trimmingCharacters(in: .whitespaces).isEmpty
+    private func resultsHeader(_ title: Text, identifier: String) -> some View {
+        title
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier(identifier)
+    }
+
+    /// SR-11: opens the group's list. No swipes; the menu has only "Show in List".
+    private func groupResult(_ hit: SearchResults.GroupHit) -> some View {
+        Button {
+            showResult(listID: hit.list.id)
+        } label: {
+            resultLabel { GroupResultRow(hit: hit, query: searchedQuery) }
+        }
+        .foregroundStyle(.primary)
+        .accessibilityLabel(Text(verbatim: SearchResultText.groupAccessibilityLabel(hit)))
+        .accessibilityIdentifier("search.group.\(hit.id.uuidString)")
+        .contextMenu {
+            showInListButton(listID: hit.list.id)
+        }
+    }
+
+    /// SR-12, D-1: opens the item's list, not the item card.
+    private func itemResult(_ hit: SearchResults.ItemHit) -> some View {
+        Button {
+            showResult(listID: hit.list.id)
+        } label: {
+            resultLabel { ItemResultRow(hit: hit, query: searchedQuery) }
+        }
+        .foregroundStyle(.primary)
+        .accessibilityLabel(Text(verbatim: SearchResultText.itemAccessibilityLabel(hit, locale: locale)))
+        // "Bought" / "Must-have" as on the list row (LD-07e, MH-14).
+        .accessibilityValue(Text(verbatim: ItemRowText.accessibilityValue(
+            isComplete: hit.item.isComplete, isMustHave: hit.item.isMustHave, locale: locale)))
+        .accessibilityIdentifier("search.item.\(hit.id.uuidString)")
+        .contextMenu {
+            showInListButton(listID: hit.list.id)
+            if let link = hit.item.link {
+                // The shop's app or Safari, as the list row's menu (D4).
+                Button("Open Link", systemImage: "safari") { linkOpener.open(link, .external, using: openURL) }
+                    .accessibilityIdentifier("search.menu.openLink")
+            }
+        }
+    }
+
+    /// A result row with the chevron of a row that opens something.
+    private func resultLabel(@ViewBuilder _ content: () -> some View) -> some View {
+        HStack(spacing: 8) {
+            content()
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .contentShape(.rect)
+    }
+
+    private func showInListButton(listID: UUID) -> some View {
+        Button("Show in List", systemImage: "list.bullet") { showResult(listID: listID) }
+            .accessibilityIdentifier("search.menu.showInList")
+    }
+
+    /// Opens the result's list: pushed on iPhone, in the detail column on iPad, where the
+    /// results stay in the sidebar (SR-26).
+    private func showResult(listID: UUID) {
+        navigation.selectedListID = listID
     }
 
     /// Whole sections, not the search results: the search only hides rows (HM-32).
@@ -429,7 +565,8 @@ struct HomeView: View {
             Button("Reorder Lists", systemImage: "arrow.up.arrow.down") {
                 withAnimation { editMode = .active }
             }
-            .disabled(!canReorder)
+            // SR-17: results have no move handles; reordering is for the whole sections.
+            .disabled(!canReorder || isSearching)
             .accessibilityIdentifier("home.menu.reorderLists")
         } label: {
             Label("More", systemImage: "ellipsis")
@@ -623,10 +760,14 @@ private struct SelectedListRowBackground: View {
 private extension View {
     /// `.searchable` only while there is something to search (M7.5): Home without lists
     /// shows just its empty state. All lists count, archived ones too (search finds them, AR-20).
+    /// `alwaysVisible` (regular width, SR-56): at the top of the sidebar, never hidden above
+    /// the first row until pulled down. Compact iPhone keeps the system placement.
     @ViewBuilder
-    func listSearch(text: Binding<String>, isEnabled: Bool) -> some View {
+    func listSearch(text: Binding<String>, isEnabled: Bool, alwaysVisible: Bool) -> some View {
         if isEnabled {
-            searchable(text: text, prompt: Text("Search Lists"))
+            searchable(text: text,
+                       placement: alwaysVisible ? .navigationBarDrawer(displayMode: .always) : .automatic,
+                       prompt: Text("Search Lists and Items", comment: "Home search field prompt (spec 16 SR-19)."))
         } else {
             self
         }

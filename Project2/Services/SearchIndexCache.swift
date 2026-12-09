@@ -31,6 +31,10 @@ final class SearchIndexCache {
     @ObservationIgnored private(set) var buildCount = 0
 
     @ObservationIgnored private var index: SearchIndex?
+    /// The last results and what they were made from, so a re-render with the same index and
+    /// query doesn't match again, and the same query keeps its order (SR-73).
+    @ObservationIgnored private var lastResults: SearchResults?
+    @ObservationIgnored private var lastResultsBuild = -1
     @ObservationIgnored private var listIDs: [PersistentIdentifier] = []
     /// Set by the observation callback, which may run on another thread than the main actor.
     @ObservationIgnored private let staleFlag = StaleFlag()
@@ -59,6 +63,26 @@ final class SearchIndexCache {
         listIDs = ids
         buildCount += 1
         return built
+    }
+}
+
+extension SearchIndexCache {
+    /// The results of `query` over `lists`: matched again only when the index or the query
+    /// changed, and with the same query in the order the rows already had (SR-73).
+    func results(for lists: [ListModel], query: String) -> SearchResults {
+        let words = SearchMatcher.words(of: query)
+        guard !words.isEmpty else {
+            lastResults = nil
+            return .none
+        }
+        let current = index(for: lists)
+        if let lastResults, lastResults.words == words, lastResultsBuild == buildCount {
+            return lastResults
+        }
+        let results = SearchResults(index: current, words: words).keepingOrder(of: lastResults)
+        lastResults = results
+        lastResultsBuild = buildCount
+        return results
     }
 }
 
