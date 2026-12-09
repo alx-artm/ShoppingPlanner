@@ -44,6 +44,8 @@ struct HomeView: View {
     @Environment(\.linkOpener) private var linkOpener
     /// Regular width only: the open list is outlined (BUG-34, BUG-37).
     @Environment(\.showsListSelection) private var showsListSelection
+    /// D-12: holds a due review prompt while the search is active (SR-80); `nil` in previews.
+    @Environment(ReviewPrompter.self) private var reviewPrompter: ReviewPrompter?
 
     @Query private var lists: [ListModel]
 
@@ -103,6 +105,13 @@ struct HomeView: View {
             }
             searchedQuery = query
         }
+        // SR-80: a review prompt earned while searching (e.g. a list fully bought from the
+        // results) waits until the search ends (Cancel, a cleared field) or Home goes away.
+        .onChange(of: isSearching) { _, searching in
+            reviewPrompter?.isDeferred = searching
+        }
+        .onAppear { reviewPrompter?.isDeferred = isSearching }
+        .onDisappear { reviewPrompter?.isDeferred = false }
         .toolbar { toolbar }
         // HM-35: a list deleted elsewhere (the detail column on iPad) can leave nothing to reorder.
         .onChange(of: canReorder) { _, canReorder in
@@ -196,6 +205,7 @@ struct HomeView: View {
     }
 
     /// The query is not blank: no reordering in the results (SR-17).
+    /// SR-80: a review prompt waits while this is `true` (`ReviewPrompter.isDeferred`).
     private var isSearching: Bool {
         !SearchMatcher.words(of: query).isEmpty
     }

@@ -17,10 +17,9 @@ final class ReviewPrompter {
     /// the next launch, so the prompt can't appear at launch.
     private(set) var isDue = false
 
-    /// SR-80 hook: while `true` a due prompt waits. Home search will set it while the search is
-    /// active (a list fully bought by a check-off in search results), so the prompt comes after
-    /// the search ends (Cancel / leaving Home), never with the keyboard up. Not set by anyone
-    /// yet: the search check-off is not built.
+    /// SR-80: while `true` a due prompt waits. `HomeView` sets it while its search is active
+    /// (e.g. a list fully bought by a check-off in search results), so the prompt comes after
+    /// the search ends (Cancel, a cleared field) or Home goes away, never with the keyboard up.
     var isDeferred = false
 
     /// Due and not deferred: the window may show the prompt once the UI is calm.
