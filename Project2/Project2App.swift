@@ -73,6 +73,7 @@ struct Project2App: App {
                         .environment(\.linkOpener, environment.linkOpener)
                         .environment(environment.tipJar)
                         .environment(environment.iCloudSync)
+                        .environment(environment.reviewPrompter)
                         // Items saved by the Share Extension (SE-10, SE-10a).
                         .onAppear { environment.startShareInbox() }
                         .onChange(of: scenePhase) { _, phase in
@@ -209,6 +210,8 @@ struct AppEnvironment {
     let iCloudSync: ICloudSyncMonitor
     /// Items saved by the Share Extension; `nil` in tests (in-memory store, no extension).
     let shareInbox: ShareInbox?
+    /// When to ask for an App Store rating (spec 16 D-12); off in tests.
+    let reviewPrompter: ReviewPrompter
 
     /// `-UITests`: in-memory store with `SeedData` (`DemoData` with `-UITestsDemoData`);
     /// `seeded: false` (or `-UITestsEmptyStore`) leaves it empty.
@@ -291,9 +294,12 @@ struct AppEnvironment {
         )
         let iCloudSync = ICloudSyncMonitor.forLaunch(location: location, storeSyncs: storeSyncs)
         iCloudSync.start()
+        // D-12: the store reports moments of success; UI tests and the unit test host never prompt.
+        let reviewPrompter = ReviewPrompter.forLaunch()
+        store.onReviewMoment = { [reviewPrompter] in reviewPrompter.note($0) }
         return AppEnvironment(container: container, store: store, uiState: uiState, settings: settings,
                               linkPreviews: linkPreviews, linkOpener: linkOpener, tipJar: tipJar,
-                              iCloudSync: iCloudSync, shareInbox: shareInbox)
+                              iCloudSync: iCloudSync, shareInbox: shareInbox, reviewPrompter: reviewPrompter)
     }
 
     /// Listens for the extension's "saved" signal and picks up what it saved while the app

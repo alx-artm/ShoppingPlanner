@@ -103,6 +103,11 @@ final class PlannerStore: PlannerStoring {
     @ObservationIgnored private let now: () -> Date
     /// Reads the user's main currency (spec 07) at the moment a list is created.
     @ObservationIgnored private let mainCurrencyCode: @MainActor () -> String
+    /// Moments of success for the App Store review prompt (spec 16 D-12): a list became fully
+    /// bought, or was archived. Reported here, where every check-off and archive passes (the
+    /// list, an item's details, a future check-off in search: SR-80). Set by the app
+    /// (`ReviewPrompter`); `nil` in tests that don't ask and in the Share Extension.
+    @ObservationIgnored var onReviewMoment: (@MainActor (ReviewMoment) -> Void)?
 
     /// Currency copied into new lists: the main currency right now (SC-05).
     var defaultCurrencyCode: String {
@@ -355,6 +360,9 @@ final class PlannerStore: PlannerStoring {
         list.archivedAt = now()
         list.isPinned = false
         save()
+        if let moment = ReviewMoment.afterArchive(itemCount: list.allItems.count) {
+            onReviewMoment?(moment)
+        }
     }
 
     /// Brings an archived list back (AR-03, AR-06): not pinned and first in "All Lists",
@@ -531,6 +539,11 @@ final class PlannerStore: PlannerStoring {
         item.isComplete.toggle()
         item.completedAt = item.isComplete ? now() : nil
         save()
+        if let items = item.group?.list?.allItems,
+           let moment = ReviewMoment.afterToggle(isChecking: item.isComplete, itemCount: items.count,
+                                                 completedCount: items.filter(\.isComplete).count) {
+            onReviewMoment?(moment)
+        }
     }
 
     /// Marks or unmarks a must-have (spec 11). The order stays as it is (MH-06).
