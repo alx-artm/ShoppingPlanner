@@ -43,6 +43,8 @@ enum Launch {
     static let showUnpinTip = "-UITestsShowUnpinTip"
     /// BUG-38: the launch starts with "Keep on this device / Delete from this device" (spec 15 IO-05).
     static let askKeepOrDelete = "-UITestsAskKeepOrDelete"
+    /// Seed lists moved to the Archive, comma-separated (`SeedData.archive`, M7.6).
+    static let archivedLists = "-UITestsArchivedLists"
 
     /// In-memory store with `SeedData` (or empty with `emptyStore: true`), in English / en_US
     /// unless another language and region are given.
@@ -85,6 +87,8 @@ enum Launch {
     /// `showUnpinTip`: the one-time "touch and hold a tile" tip is shown (BUG-35).
     ///
     /// `askKeepOrDelete`: the launch asks "Keep / Delete" before Home (BUG-38, spec 15 IO-05).
+    ///
+    /// `archivedLists`: these seed lists start in the Archive, instead of a swipe per list.
     @MainActor
     static func app(emptyStore: Bool = false, language: String = "en", region: String = "en_US",
                     longUndoToast: Bool = false, toastSeconds: Int? = nil,
@@ -95,7 +99,7 @@ enum Launch {
                     tipJar: Bool = false, tipJarScenario: String? = nil,
                     iCloudStatus: String? = nil, iCloudFirstImportSeconds: Int? = nil,
                     alexExtraGroups: [String] = [], showUnpinTip: Bool = false,
-                    askKeepOrDelete: Bool = false) -> XCUIApplication {
+                    askKeepOrDelete: Bool = false, archivedLists: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         // Appended one by one: one long `+` chain of optional arrays takes the
         // type checker too long on newer Xcode (CI failed with "unable to type-check").
@@ -114,6 +118,7 @@ enum Launch {
         if showUnpinTip { arguments.append(Launch.showUnpinTip) }
         if askKeepOrDelete { arguments.append(Launch.askKeepOrDelete) }
         if !alexExtraGroups.isEmpty { arguments += [Launch.alexExtraGroups, alexExtraGroups.joined(separator: ",")] }
+        if !archivedLists.isEmpty { arguments += [Launch.archivedLists, archivedLists.joined(separator: ",")] }
         arguments += locale(language: language, region: region)
         app.launchArguments = arguments
         app.launch()

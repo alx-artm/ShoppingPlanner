@@ -124,6 +124,18 @@ extension SeedData {
         }
         try context.save()
     }
+
+    /// Moves the seed lists with these names to the Archive, as `PlannerStore.archiveList`
+    /// does (not pinned, `archivedAt` set), at a fixed date (UI tests, `-UITestsArchivedLists`).
+    @MainActor
+    static func archive(_ names: [String], context: ModelContext) throws {
+        let archivedAt = baseDate.addingTimeInterval(2 * 86_400)
+        for list in try context.fetch(FetchDescriptor<ListModel>()) where names.contains(list.name) {
+            list.archivedAt = archivedAt
+            list.isPinned = false
+        }
+        try context.save()
+    }
 }
 
 // MARK: - Link rows (UI tests, spec 06 LP-15...LP-19)

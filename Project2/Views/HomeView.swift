@@ -196,6 +196,8 @@ struct HomeView: View {
     }
 
     /// The query is not blank: no reordering in the results (SR-17).
+    /// SR-80: a review prompt earned by a tick in the results waits until this is `false`
+    /// again (Cancel or a cleared field) or Home goes away.
     private var isSearching: Bool {
         !SearchMatcher.words(of: query).isEmpty
     }
@@ -284,22 +286,49 @@ struct HomeView: View {
     }
 
     /// SR-12, SR-22, D-1: opens the item's list on the highlighted row, not the item card.
+    /// S-3 (SR-70): an active list's item has the list's checkbox in front; a tap on it ticks
+    /// the item and nothing else. An archived list's item has none (SR-78, D-13 = C).
     private func itemResult(_ hit: SearchResults.ItemHit, position: SectionRowPosition) -> some View {
         let target = RevealTarget.item(hit.id)
-        return Button {
-            show(target, inList: hit.list.id)
-        } label: {
-            resultLabel { ItemResultRow(hit: hit, query: searchedQuery) }
+        let canToggle = SearchCheckOff.canToggle(hit)
+        let toggleName = ItemCheckText.toggleActionName(isComplete: hit.item.isComplete, locale: locale)
+        // The checkbox and the row are two borderless buttons, as in the list row: a `List` row
+        // with a default-style button runs every button in it on any tap.
+        return HStack(alignment: .firstTextBaseline, spacing: ListRowGrid.spacing) {
+            if canToggle {
+                ItemCheckbox(name: hit.item.name, isComplete: hit.item.isComplete) { toggleBought(hit) }
+                    .tint(hit.list.color.ink)
+                    .accessibilityIdentifier("search.item.checkbox.\(hit.id.uuidString)")
+            }
+            Button {
+                show(target, inList: hit.list.id)
+            } label: {
+                resultLabel { ItemResultRow(hit: hit, query: searchedQuery) }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.primary)
+            .accessibilityAddTraits(isSelectedResult(target, list: hit.list) ? .isSelected : [])
+            .accessibilityLabel(Text(verbatim: SearchResultText.itemAccessibilityLabel(hit, locale: locale)))
+            // "Bought" / "Must-have" as on the list row (LD-07e, MH-14).
+            .accessibilityValue(Text(verbatim: ItemRowText.accessibilityValue(
+                isComplete: hit.item.isComplete, isMustHave: hit.item.isMustHave, locale: locale)))
+            // SR-76: tick from the row without moving to the checkbox.
+            .accessibilityActions {
+                if canToggle {
+                    Button(toggleName) { toggleBought(hit) }
+                }
+            }
+            .accessibilityIdentifier("search.item.\(hit.id.uuidString)")
         }
-        .foregroundStyle(.primary)
         .listRowBackground(selectedResultBackground(target, list: hit.list, position: position))
-        .accessibilityAddTraits(isSelectedResult(target, list: hit.list) ? .isSelected : [])
-        .accessibilityLabel(Text(verbatim: SearchResultText.itemAccessibilityLabel(hit, locale: locale)))
-        // "Bought" / "Must-have" as on the list row (LD-07e, MH-14).
-        .accessibilityValue(Text(verbatim: ItemRowText.accessibilityValue(
-            isComplete: hit.item.isComplete, isMustHave: hit.item.isMustHave, locale: locale)))
-        .accessibilityIdentifier("search.item.\(hit.id.uuidString)")
         .contextMenu {
+            // SR-79: the checkbox's action, first.
+            if canToggle {
+                Button(toggleName, systemImage: ItemCheckText.toggleActionSymbol(isComplete: hit.item.isComplete)) {
+                    toggleBought(hit)
+                }
+                .accessibilityIdentifier("search.menu.toggleBought")
+            }
             showInListButton(target, list: hit.list)
             // SR-18, D-1 A+: the card, when the user wants to edit right away.
             Button("Edit Item…", systemImage: "pencil") {
@@ -312,6 +341,12 @@ struct HomeView: View {
                     .accessibilityIdentifier("search.menu.openLink")
             }
         }
+    }
+
+    /// S-3: ticks a result's item as in the list (SR-71). The row keeps its place (SR-73,
+    /// `SearchIndexCache`); the query and the keyboard stay (SR-74; D-14 = A, no auto-clear).
+    private func toggleBought(_ hit: SearchResults.ItemHit) {
+        SearchCheckOff.toggle(hit, using: store)
     }
 
     /// A result row with the chevron of a row that opens something.

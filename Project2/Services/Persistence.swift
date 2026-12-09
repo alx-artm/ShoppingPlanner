@@ -181,6 +181,22 @@ enum LaunchConfiguration {
             .filter { !$0.isEmpty }
     }
 
+    /// Together with `-UITests`: `-UITestsArchivedLists Victoria` moves these seed lists to the
+    /// Archive (`SeedData.archive`), for a test that needs archived content without swiping
+    /// each list to the Archive first (M7.6).
+    static let uiTestsArchivedListsArgument = "-UITestsArchivedLists"
+
+    /// The seed lists to archive asked for by a UI test, empty in a normal launch.
+    static var archivedSeedListNames: [String] {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains(uiTestsArgument),
+              let index = arguments.firstIndex(of: uiTestsArchivedListsArgument),
+              arguments.indices.contains(index + 1) else { return [] }
+        return arguments[index + 1].split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
     /// Together with `-UITests`: the App Store screenshot data (`DemoData`, spec 13 §5.4) instead
     /// of `SeedData`, in the launch language. Only `AppStoreScreenshotsUITests` uses it.
     static let uiTestsDemoDataArgument = "-UITestsDemoData"

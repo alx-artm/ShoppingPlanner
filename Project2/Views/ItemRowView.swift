@@ -28,11 +28,9 @@ struct ItemRowView: View {
 
     @Environment(PlannerStore.self) private var store
     @Environment(\.locale) private var locale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.linkOpener) private var linkOpener
     @Environment(\.openURL) private var openURL
-    @ScaledMetric(relativeTo: .title2) private var checkboxSize = ListRowGrid.iconColumnWidth
     /// Scaled like the checkbox (LD-35); used below the accessibility sizes.
     @ScaledMetric(relativeTo: .title2) private var scaledTileSide = ListRowGrid.linkTileSide
 
@@ -83,31 +81,12 @@ struct ItemRowView: View {
         if let linkURL { linkOpener.open(linkURL, .inApp, using: openURL) }
     }
 
-    /// ≥ 44×44 pt hit area (LD-06, BUG-20).
+    /// The shared checkbox (`ItemCheckbox`), also used by Home search results (spec 16 S-3).
     private var checkbox: some View {
-        Button {
-            withAnimation(reduceMotion ? nil : .default) {
-                // Also sets / clears completedAt (DM-16).
-                store.toggleComplete(item)
-            }
-        } label: {
-            Image(systemName: item.isComplete ? "checkmark.circle.fill" : "circle")
-                .font(.title2)
-                // Gray ring, not `.secondary`: inside a tinted Button that is a faded tint
-                // (~2.1:1 against the background); the ring needs ≥ 3:1 (BUG-29, LD-07a).
-                .foregroundStyle(item.isComplete ? AnyShapeStyle(.tint) : AnyShapeStyle(Color(.secondaryLabel)))
-                .frame(width: checkboxSize, height: checkboxSize)
-                .contentShape(.rect)
+        ItemCheckbox(name: item.name, isComplete: item.isComplete) {
+            // Also sets / clears completedAt (DM-16).
+            store.toggleComplete(item)
         }
-        .buttonStyle(.borderless)
-        // Keeps the checkbox on the first line when the name wraps.
-        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 8 }
-        .sensoryFeedback(trigger: item.isComplete) { _, isComplete in
-            isComplete ? .success : .selection
-        }
-        .accessibilityLabel(Text(item.name))
-        .accessibilityValue(item.isComplete ? Text("Bought") : Text("Not bought"))
-        .accessibilityAddTraits(item.isComplete ? .isSelected : [])
         .accessibilityIdentifier("item.checkbox.\(item.name)")
     }
 
