@@ -229,6 +229,10 @@ struct AppEnvironment {
                 if !extraGroups.isEmpty {
                     try SeedData.appendGroups(extraGroups, to: lists.alex, context: container.mainContext)
                 }
+                let archived = LaunchConfiguration.archivedSeedListNames
+                if !archived.isEmpty {
+                    try SeedData.archive(archived, context: container.mainContext)
+                }
                 if let count = LaunchConfiguration.linkRowCount {
                     try SeedData.populateLinkRows(container.mainContext, count: count)
                 }

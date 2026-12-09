@@ -93,6 +93,8 @@
 		5FCB6D382DF976930099AB52 /* SampleData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FCB6D1A2DF976930099AB52 /* SampleData.swift */; };
 		5FCB6D3A2DF976930099AB52 /* ItemRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FCB6D1F2DF976930099AB52 /* ItemRowView.swift */; };
 		5F16C0DE3000000200000004 /* SearchResultRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F16C0DE3000000200000003 /* SearchResultRows.swift */; };
+		5F16C0DE3000000500000002 /* ItemCheckbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F16C0DE3000000500000001 /* ItemCheckbox.swift */; };
+		5F16C0DE3000000500000004 /* SearchCheckOff.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F16C0DE3000000500000003 /* SearchCheckOff.swift */; };
 		5FCB6D3B2DF976930099AB52 /* ItemModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FCB6D172DF976930099AB52 /* ItemModel.swift */; };
 		5FCB6D3D2DF976930099AB52 /* ListModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FCB6D182DF976930099AB52 /* ListModel.swift */; };
 		5FCB6D3E2DF976930099AB52 /* Project2App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FCB6D292DF976930099AB52 /* Project2App.swift */; };
@@ -249,6 +251,8 @@
 		5FBAC0DE2F25000100000009 /* ItemLinkDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemLinkDisplay.swift; sourceTree = "<group>"; };
 		5F16C0DE3000000300000001 /* RevealTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevealTarget.swift; sourceTree = "<group>"; };
 		5F16C0DE3000000200000001 /* SearchResultText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchResultText.swift; sourceTree = "<group>"; };
+		5F16C0DE3000000500000001 /* ItemCheckbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemCheckbox.swift; sourceTree = "<group>"; };
+		5F16C0DE3000000500000003 /* SearchCheckOff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchCheckOff.swift; sourceTree = "<group>"; };
 		5F16C0DE3000000100000005 /* SearchResults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchResults.swift; sourceTree = "<group>"; };
 		5F16C0DE3000000100000003 /* SearchIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchIndex.swift; sourceTree = "<group>"; };
 		5F16C0DE3000000100000001 /* SearchMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchMatcher.swift; sourceTree = "<group>"; };
@@ -455,6 +459,7 @@
 				5FBAC0DE2F25000100000009 /* ItemLinkDisplay.swift */,
 				5F16C0DE3000000300000001 /* RevealTarget.swift */,
 				5F16C0DE3000000200000001 /* SearchResultText.swift */,
+				5F16C0DE3000000500000003 /* SearchCheckOff.swift */,
 				5F16C0DE3000000100000005 /* SearchResults.swift */,
 				5F16C0DE3000000100000003 /* SearchIndex.swift */,
 				5F16C0DE3000000100000001 /* SearchMatcher.swift */,
@@ -471,6 +476,7 @@
 			children = (
 				5FCB6D1D2DF976930099AB52 /* GroupHeaderView.swift */,
 				5FCB6D1F2DF976930099AB52 /* ItemRowView.swift */,
+				5F16C0DE3000000500000001 /* ItemCheckbox.swift */,
 				5F16C0DE3000000200000003 /* SearchResultRows.swift */,
 				5FFACC5A2E1F9628005C5F6B /* HomeView.swift */,
 				5FCB6D202DF976930099AB52 /* ItemView.swift */,
@@ -731,6 +737,7 @@
 				5FB1C0DE2EB500010000000F /* PlannerStore.swift in Sources */,
 				5FCB6D3A2DF976930099AB52 /* ItemRowView.swift in Sources */,
 				5F16C0DE3000000200000004 /* SearchResultRows.swift in Sources */,
+				5F16C0DE3000000500000002 /* ItemCheckbox.swift in Sources */,
 				5FCB6D3B2DF976930099AB52 /* ItemModel.swift in Sources */,
 				5FCB6D3D2DF976930099AB52 /* ListModel.swift in Sources */,
 				5FCB6D3E2DF976930099AB52 /* Project2App.swift in Sources */,
@@ -793,6 +800,7 @@
 				5FBAC0DE2F2500010000000A /* ItemLinkDisplay.swift in Sources */,
 				5F16C0DE3000000300000002 /* RevealTarget.swift in Sources */,
 				5F16C0DE3000000200000002 /* SearchResultText.swift in Sources */,
+				5F16C0DE3000000500000004 /* SearchCheckOff.swift in Sources */,
 				5F16C0DE3000000100000006 /* SearchResults.swift in Sources */,
 				5F16C0DE3000000100000004 /* SearchIndex.swift in Sources */,
 				5F16C0DE3000000100000002 /* SearchMatcher.swift in Sources */,
