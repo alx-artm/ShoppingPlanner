@@ -34,7 +34,7 @@ struct HomeSections {
         let matching = active.filter { Self.matches($0.name, query: query) }
         pinned = PlannerOrdering.sortedLists(matching.filter(\.isPinned))
         others = PlannerOrdering.sortedLists(matching.filter { !$0.isPinned })
-        isSearching = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        isSearching = !SearchMatcher.words(of: query).isEmpty
         archiveMatches = isSearching ? Self.archived(archived, query: query) : []
         archivedCount = archived.count
         hasActiveLists = !active.isEmpty
@@ -69,11 +69,11 @@ struct HomeSections {
         )
     }
 
-    /// Substring match ignoring case and diacritics ("cafe" finds "Café"). A blank query matches everything.
+    /// HM-13 (changed by spec 16): the search core's matcher. Substring ignoring case, diacritics
+    /// and width ("cafe" finds "Café"); several words must all match, in any order (SR-03).
+    /// A blank query matches everything.
     static func matches(_ name: String, query: String) -> Bool {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return true }
-        return name.range(of: trimmed, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        SearchMatcher.matches(name, query: query)
     }
 }
 

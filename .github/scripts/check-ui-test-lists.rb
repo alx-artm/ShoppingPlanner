@@ -5,6 +5,8 @@
 # 2. every `smoke` entry Class/testMethod exists, because xcodebuild runs nothing
 #    (and stays green) for an -only-testing that matches no test;
 # 3. every class named in a `full` list exists.
+# Lists hold `-only-testing:` flags, plus `-skip-testing:` for unit tests kept out of smoke
+# (timing tests, nightly only).
 # Run from the repository root: ruby .github/scripts/check-ui-test-lists.rb
 
 require "yaml"
@@ -40,6 +42,15 @@ entries.each do |entry|
       next
     end
     flags.split.each do |flag|
+      if flag.start_with?("-skip-testing:Project2Tests/")
+        # A unit test suite kept out of this set (see the comment at the top of ci.yml). It must
+        # exist: a misspelled name would silently skip nothing.
+        suite_name = flag.split("/")[1]
+        unless Dir.glob("Project2Tests/**/*.swift").any? { |f| File.read(f).match?(/^\s*(?:final\s+)?(?:struct|class)\s+#{suite_name}\b/) }
+          errors << "#{name} #{suite}: no unit test suite #{suite_name}"
+        end
+        next
+      end
       target_path = flag.delete_prefix("-only-testing:")
       if target_path == flag
         errors << "#{name} #{suite}: not an -only-testing flag: #{flag}"

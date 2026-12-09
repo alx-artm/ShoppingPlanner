@@ -35,6 +35,8 @@ extension Tag {
     @Tag static var archive: Self
     /// Link preview: fetchers, thumbnail, cache, fetch triggers (spec 06 Part A, LP-xx).
     @Tag static var linkPreview: Self
+    /// Search: matching, ranking, Home results, reveal (spec 16, SR-xx).
+    @Tag static var search: Self
 }
 
 /// The app's own strings (`String(localized:)`) are resolved in the language the
