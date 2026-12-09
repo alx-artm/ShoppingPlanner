@@ -63,10 +63,15 @@ struct ListViewInside: View {
     /// The last swipe-deleted item, while its "Undo" toast is on screen (LD-09).
     @State private var deletedItem: DeletedItem?
 
-    /// An item picked in the purchase bar, to scroll to once its row is in the list (LD-27).
+    /// An item picked in the purchase bar or a search result, to scroll to once its row is in
+    /// the list (LD-27, SR-22).
     @State private var itemToReveal: PersistentIdentifier?
-    /// The row highlighted for a moment after a purchase bar tap (LD-27).
+    /// The row or group header highlighted for a moment after a purchase bar tap (LD-27) or a
+    /// jump from search (SR-23).
     @State private var highlight: RowHighlight?
+    /// VoiceOver moves to the revealed row or group header (SR-24).
+    @AccessibilityFocusState private var revealFocus: RevealTarget?
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     /// Accessibility text sizes: the summary bar is one line until tapped (LD-33).
     @State private var showsFullSummary = false
@@ -174,11 +179,16 @@ struct ListViewInside: View {
             if !Task.isCancelled { deletedItem = nil }
         }
         .task(id: highlight) {
-            guard highlight != nil else { return }
-            try? await Task.sleep(for: RowHighlight.duration)
+            guard let highlight else { return }
+            try? await Task.sleep(for: highlight.duration)
             if !Task.isCancelled {
-                withAnimation(.easeOut(duration: 0.3)) { highlight = nil }
+                withAnimation(.easeOut(duration: RowHighlightStyle.fadeOut)) { self.highlight = nil }
             }
+        }
+        // A jump from a Home search result (spec 16 §6): taken when this screen appears
+        // (`initial`), or at once when it is already open (iPad, the same list again).
+        .onChange(of: navigation.requestedReveal, initial: true) {
+            takeReveal()
         }
         .toolbar {
             if isReorderingItems {
@@ -405,8 +415,14 @@ struct ListViewInside: View {
             )
             // M7.5: a pinned header (plain list) had no background, so the row scrolling under
             // it showed through. The screen's own background, out to the cell's edges.
+            // SR-24: VoiceOver lands here after a jump to this group from search.
+            .accessibilityFocused($revealFocus, equals: .group(group.uuid))
             .background {
                 Color(.systemBackground)
+                    // SR-23: the header tinted for a moment after a jump from search.
+                    .overlay {
+                        if highlight?.target == .group(group.uuid) { highlightColor }
+                    }
                     .padding(EdgeInsets(
                         top: -GroupRhythm.headerTopInset(followsExpandedGroup: followsExpandedGroup),
                         leading: -GroupRhythm.headerBackgroundBleed,
@@ -477,9 +493,15 @@ struct ListViewInside: View {
                 .accessibilityIdentifier("item.swipe.delete")
             }
             .contextMenu { itemMenu(item) }
-            // LD-27: picked in the purchase bar.
-            .listRowBackground(highlight?.itemID == item.persistentModelID
-                               ? list.color.color.opacity(0.2) : nil)
+            // LD-27, SR-23: picked in the purchase bar or a search result.
+            .listRowBackground(highlight?.target == .item(item.uuid) ? highlightColor : nil)
+            // SR-24: VoiceOver lands on the row after a jump from search.
+            .accessibilityFocused($revealFocus, equals: .item(item.uuid))
+    }
+
+    /// The list's color behind a revealed row or header; stronger with Increase Contrast (SR-23).
+    private var highlightColor: Color {
+        list.color.color.opacity(RowHighlightStyle.opacity(increasedContrast: colorSchemeContrast == .increased))
     }
 
     @ViewBuilder
@@ -801,7 +823,51 @@ struct ListViewInside: View {
             uiState.setShowsCompleted(true, for: list.uuid)
         }
         itemToReveal = id
-        highlight = RowHighlight(itemID: id)
+        highlight = RowHighlight(target: .item(item.uuid), duration: RowHighlightStyle.purchaseBarDuration)
+    }
+
+    /// Spec 16 §6: a Home search result was tapped for this list. The same reveal as the
+    /// purchase bar's, with what `RevealPlan` says to change first (SR-20): a group header goes
+    /// to the top (as after "Add Group"), an item row to the middle; the tint stays 2 s (SR-23)
+    /// and VoiceOver moves there (SR-24). "Edit Item…" then opens the card (SR-18).
+    private func takeReveal() {
+        guard let request = navigation.takeReveal(for: list.uuid) else { return }
+        let groups = list.sortedGroups
+        let isCovered = sheet != nil || nameAlert != nil || groupToDelete != nil
+            || showsDeleteListConfirmation || isReorderingItems
+        guard let plan = RevealPlan.make(
+            for: request,
+            groups: groups.map { group in
+                RevealPlan.Group(id: group.uuid, isExpanded: uiState.isExpanded(group.uuid),
+                                 items: (group.items ?? []).map { .init(id: $0.uuid, isComplete: $0.isComplete) })
+            },
+            showsCompleted: showsCompleted, isCovered: isCovered) else { return }
+
+        // SR-27: an open inline row is saved first, as "＋ New Item" in another group does.
+        if inline != nil { finishInline() }
+        if let id = plan.expandGroup { uiState.setExpanded(true, for: id) }
+        if plan.showCompleted { uiState.setShowsCompleted(true, for: list.uuid) }
+
+        var itemToOpen: ItemModel?
+        switch plan.target {
+        case .group(let id):
+            guard let group = groups.first(where: { $0.uuid == id }) else { return }
+            addedGroupID = group.persistentModelID
+        case .item(let id):
+            guard let item = list.allItems.first(where: { $0.uuid == id }) else { return }
+            itemToReveal = item.persistentModelID
+            if plan.opensItem { itemToOpen = item }
+        }
+        highlight = RowHighlight(target: plan.target, duration: RowHighlightStyle.searchDuration)
+
+        Task { @MainActor in
+            // After the push and the scroll have settled.
+            try? await Task.sleep(for: RowHighlightStyle.settleDelay)
+            revealFocus = plan.target
+            if let itemToOpen, sheet == nil {
+                sheet = .editItem(itemToOpen, focusFirstEmpty: false)
+            }
+        }
     }
 
     /// LD-05a: without groups the first item goes into a new group "Items" (removed again
@@ -895,15 +961,17 @@ private struct InlineAdd: Equatable {
     var submitCount = 0
 }
 
-/// A row highlighted after a purchase bar tap (LD-27). A new tap, even on the same item,
-/// is a new value, so the timer starts again.
+/// A row (or a group header) highlighted after a purchase bar tap (LD-27) or a jump from
+/// search (SR-23). A new tap, even on the same target, is a new value, so the timer starts again.
 private struct RowHighlight: Equatable {
-    let itemID: PersistentIdentifier
+    let target: RevealTarget
+    /// How long the tint stays (a UI test can make it longer, see `LaunchConfiguration`).
+    let duration: Duration
     let token = UUID()
 
-    /// About a second (a UI test can make it longer, see `LaunchConfiguration`).
-    static var duration: Duration {
-        LaunchConfiguration.rowHighlightDurationOverride ?? .seconds(1)
+    init(target: RevealTarget, duration: Duration) {
+        self.target = target
+        self.duration = LaunchConfiguration.rowHighlightDurationOverride ?? duration
     }
 }
 

@@ -53,6 +53,8 @@ struct HomeView: View {
     @State private var searchedQuery = ""
     /// The search index, rebuilt only when the data changes (SR-50).
     @State private var searchCache = SearchIndexCache()
+    /// The search result tapped last, marked while its list is open next to the sidebar (SR-26).
+    @State private var selectedResult: RevealTarget?
     @State private var editMode: EditMode = .inactive
     @State private var sheet: HomeSheet?
     @State private var listToDelete: ListModel?
@@ -217,7 +219,9 @@ struct HomeView: View {
         }
         if !results.groups.isEmpty {
             Section {
-                ForEach(results.groups) { groupResult($0) }
+                ForEach(Array(results.groups.enumerated()), id: \.element.id) { index, hit in
+                    groupResult(hit, position: SectionRowPosition(index: index, count: results.groups.count))
+                }
             } header: {
                 resultsHeader(Text("Groups", comment: "Home search results: header of the section with matching groups."),
                               identifier: "home.searchGroupsSection")
@@ -225,7 +229,9 @@ struct HomeView: View {
         }
         if !results.items.isEmpty {
             Section {
-                ForEach(results.items) { itemResult($0) }
+                ForEach(Array(results.items.enumerated()), id: \.element.id) { index, hit in
+                    itemResult(hit, position: SectionRowPosition(index: index, count: results.items.count))
+                }
             } header: {
                 resultsHeader(Text("Items"), identifier: "home.searchItemsSection")
             }
@@ -237,8 +243,15 @@ struct HomeView: View {
                 ForEach(results.archivedLists.compactMap { models[$0.id] }) { list in
                     ArchivedListRow(list: list) { listToDelete = list }
                 }
-                ForEach(results.archivedGroups) { groupResult($0) }
-                ForEach(results.archivedItems) { itemResult($0) }
+                let count = results.archivedLists.count + results.archivedGroups.count + results.archivedItems.count
+                let groupsStart = results.archivedLists.count
+                let itemsStart = groupsStart + results.archivedGroups.count
+                ForEach(Array(results.archivedGroups.enumerated()), id: \.element.id) { index, hit in
+                    groupResult(hit, position: SectionRowPosition(index: groupsStart + index, count: count))
+                }
+                ForEach(Array(results.archivedItems.enumerated()), id: \.element.id) { index, hit in
+                    itemResult(hit, position: SectionRowPosition(index: itemsStart + index, count: count))
+                }
             } header: {
                 resultsHeader(Text("In Archive"), identifier: "home.searchArchiveSection")
             }
@@ -251,36 +264,48 @@ struct HomeView: View {
             .accessibilityIdentifier(identifier)
     }
 
-    /// SR-11: opens the group's list. No swipes; the menu has only "Show in List".
-    private func groupResult(_ hit: SearchResults.GroupHit) -> some View {
-        Button {
-            showResult(listID: hit.list.id)
+    /// SR-11, SR-21: opens the group's list with its header at the top. No swipes; the menu
+    /// has only "Show in List".
+    private func groupResult(_ hit: SearchResults.GroupHit, position: SectionRowPosition) -> some View {
+        let target = RevealTarget.group(hit.id)
+        return Button {
+            show(target, inList: hit.list.id)
         } label: {
             resultLabel { GroupResultRow(hit: hit, query: searchedQuery) }
         }
         .foregroundStyle(.primary)
+        .listRowBackground(selectedResultBackground(target, list: hit.list, position: position))
+        .accessibilityAddTraits(isSelectedResult(target, list: hit.list) ? .isSelected : [])
         .accessibilityLabel(Text(verbatim: SearchResultText.groupAccessibilityLabel(hit)))
         .accessibilityIdentifier("search.group.\(hit.id.uuidString)")
         .contextMenu {
-            showInListButton(listID: hit.list.id)
+            showInListButton(target, list: hit.list)
         }
     }
 
-    /// SR-12, D-1: opens the item's list, not the item card.
-    private func itemResult(_ hit: SearchResults.ItemHit) -> some View {
-        Button {
-            showResult(listID: hit.list.id)
+    /// SR-12, SR-22, D-1: opens the item's list on the highlighted row, not the item card.
+    private func itemResult(_ hit: SearchResults.ItemHit, position: SectionRowPosition) -> some View {
+        let target = RevealTarget.item(hit.id)
+        return Button {
+            show(target, inList: hit.list.id)
         } label: {
             resultLabel { ItemResultRow(hit: hit, query: searchedQuery) }
         }
         .foregroundStyle(.primary)
+        .listRowBackground(selectedResultBackground(target, list: hit.list, position: position))
+        .accessibilityAddTraits(isSelectedResult(target, list: hit.list) ? .isSelected : [])
         .accessibilityLabel(Text(verbatim: SearchResultText.itemAccessibilityLabel(hit, locale: locale)))
         // "Bought" / "Must-have" as on the list row (LD-07e, MH-14).
         .accessibilityValue(Text(verbatim: ItemRowText.accessibilityValue(
             isComplete: hit.item.isComplete, isMustHave: hit.item.isMustHave, locale: locale)))
         .accessibilityIdentifier("search.item.\(hit.id.uuidString)")
         .contextMenu {
-            showInListButton(listID: hit.list.id)
+            showInListButton(target, list: hit.list)
+            // SR-18, D-1 A+: the card, when the user wants to edit right away.
+            Button("Edit Item…", systemImage: "pencil") {
+                show(target, inList: hit.list.id, opensItem: true)
+            }
+            .accessibilityIdentifier("search.menu.editItem")
             if let link = hit.item.link {
                 // The shop's app or Safari, as the list row's menu (D4).
                 Button("Open Link", systemImage: "safari") { linkOpener.open(link, .external, using: openURL) }
@@ -301,15 +326,31 @@ struct HomeView: View {
         .contentShape(.rect)
     }
 
-    private func showInListButton(listID: UUID) -> some View {
-        Button("Show in List", systemImage: "list.bullet") { showResult(listID: listID) }
+    private func showInListButton(_ target: RevealTarget, list: SearchIndex.ListInfo) -> some View {
+        Button("Show in List", systemImage: "list.bullet") { show(target, inList: list.id) }
             .accessibilityIdentifier("search.menu.showInList")
     }
 
-    /// Opens the result's list: pushed on iPhone, in the detail column on iPad, where the
-    /// results stay in the sidebar (SR-26).
-    private func showResult(listID: UUID) {
-        navigation.selectedListID = listID
+    /// Opens the result's list and reveals the result in it (spec 16 §6): pushed on iPhone, in
+    /// the detail column on iPad, where the results stay in the sidebar and the tapped one stays
+    /// marked (SR-26). Another result of the same open list only scrolls it.
+    private func show(_ target: RevealTarget, inList listID: UUID, opensItem: Bool = false) {
+        selectedResult = target
+        navigation.reveal(target, inList: listID, opensItem: opensItem)
+    }
+
+    /// SR-26: the tapped result, while its list is open next to the sidebar (regular width).
+    private func isSelectedResult(_ target: RevealTarget, list: SearchIndex.ListInfo) -> Bool {
+        showsListSelection && selectedResult == target && navigation.selectedListID == list.id
+    }
+
+    /// The same outlined background as the open list's row (BUG-34).
+    @ViewBuilder
+    private func selectedResultBackground(_ target: RevealTarget, list: SearchIndex.ListInfo,
+                                          position: SectionRowPosition) -> some View {
+        if isSelectedResult(target, list: list) {
+            SelectedListRowBackground(ink: list.color.ink, position: position)
+        }
     }
 
     /// Whole sections, not the search results: the search only hides rows (HM-32).
@@ -395,7 +436,7 @@ struct HomeView: View {
         // M7.5: the open list is outlined in its own color, like its tile (iPad sidebar),
         // instead of the system's accent fill. Not on a compact iPhone (BUG-34, BUG-37).
         .listRowBackground(showsListSelection && navigation.isSelected(list)
-                           ? SelectedListRowBackground(list: list, position: position(of: list, in: section))
+                           ? SelectedListRowBackground(ink: list.color.ink, position: position(of: list, in: section))
                            : nil)
         .accessibilityLabel(Text(verbatim: accessibilityLabel(of: list)))
         .accessibilityIdentifier("home.listRow.\(list.name)")
@@ -732,7 +773,8 @@ private enum HomeSheet: Identifiable {
 /// `ConcentricRectangle` doesn't help here: a List row background gets no container shape
 /// from its cell, so it resolved to square corners (checked on iOS 26.5).
 private struct SelectedListRowBackground: View {
-    let list: ListModel
+    /// The list's readable color (`FavoriteColor.ink`).
+    let ink: Color
     let position: SectionRowPosition
 
     /// From the cell's edge to the middle of the 2 pt line.
@@ -743,7 +785,7 @@ private struct SelectedListRowBackground: View {
             .fill(Color(.secondarySystemGroupedBackground))
             .overlay {
                 shape(radius: Radius.card - Self.inset)
-                    .stroke(list.color.ink, lineWidth: 2)
+                    .stroke(ink, lineWidth: 2)
                     .padding(Self.inset)
             }
     }
