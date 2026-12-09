@@ -366,20 +366,12 @@ struct HomeView: View {
         dynamicTypeSize.isAccessibilitySize || editMode.isEditing
     }
 
-    /// Exactly 2 columns on every width (HM-02, AD-06). `Grid` gives both tiles of
-    /// a row the row's height, so tiles of one row are equal (HM-28).
+    /// Exactly 2 columns on every width (HM-02, AD-06), tiles of one row equal (HM-28).
+    /// Not a `Grid`: it measured itself shorter than it drew, and the cell cut the tiles (BUG-42).
     private func pinnedGrid(_ pinned: [ListModel]) -> some View {
-        Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-            ForEach(TileRow.rows(of: pinned)) { pair in
-                GridRow {
-                    tile(pair.first, isFirst: pair.first.uuid == pinned.first?.uuid)
-                    if let second = pair.second {
-                        tile(second, isFirst: false)
-                    } else {
-                        // Keeps a single tile at half the width.
-                        Color.clear.gridCellUnsizedAxes(.vertical)
-                    }
-                }
+        PinnedTileGrid(spacing: 12) {
+            ForEach(pinned) { list in
+                tile(list, isFirst: list.uuid == pinned.first?.uuid)
             }
         }
     }
@@ -709,20 +701,6 @@ struct UnpinTileTip: Tip {
     }
 }
 
-/// One row of the 2-column tile grid: `[a, b, c]` → `(a, b), (c, nil)`.
-private struct TileRow: Identifiable {
-    let first: ListModel
-    let second: ListModel?
-
-    var id: UUID { first.uuid }
-
-    static func rows(of lists: [ListModel]) -> [TileRow] {
-        stride(from: 0, to: lists.count, by: 2).map { index in
-            TileRow(first: lists[index], second: index + 1 < lists.count ? lists[index + 1] : nil)
-        }
-    }
-}
-
 /// A pinned tile's button style: the label as is (like `.plain`), plus `prepare()` of the menu's
 /// haptic when a press begins (HM-53), so the impact at the menu's opening is on time and full
 /// strength. The press comes from the `Menu`'s own button (`isPressed`, which arrives ~0.2 s
@@ -777,16 +755,14 @@ private struct SelectedListRowBackground: View {
     let ink: Color
     let position: SectionRowPosition
 
-    /// From the cell's edge to the middle of the 2 pt line.
-    private static let inset: CGFloat = 3
-
     var body: some View {
         shape(radius: Radius.card)
             .fill(Color(.secondarySystemGroupedBackground))
             .overlay {
-                shape(radius: Radius.card - Self.inset)
-                    .stroke(ink, lineWidth: 2)
-                    .padding(Self.inset)
+                // The same line as on a selected tile (BUG-42).
+                shape(radius: SelectionOutline.cornerRadius(inCard: Radius.card))
+                    .stroke(ink, lineWidth: SelectionOutline.lineWidth)
+                    .padding(SelectionOutline.inset)
             }
     }
 
