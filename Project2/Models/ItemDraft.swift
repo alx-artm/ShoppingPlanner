@@ -182,7 +182,12 @@ enum ItemLink {
 
     /// The host shown on the row's link chip: "www.ikea.com/…" → "ikea.com".
     static func displayHost(of text: String) -> String? {
-        guard let host = url(from: text)?.host()?.lowercased() else { return nil }
+        url(from: text).flatMap(displayHost(of:))
+    }
+
+    /// The same for a link already parsed with `url(from:)`.
+    static func displayHost(of url: URL) -> String? {
+        guard let host = url.host()?.lowercased() else { return nil }
         return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
     }
 }

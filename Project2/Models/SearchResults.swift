@@ -158,4 +158,8 @@ struct SearchResults: Equatable, Sendable {
     }
 
     static let none = SearchResults(index: .empty, words: [])
+
+    /// SR-50: results follow the search field this long after the last key (each key cancels
+    /// the wait), so fast typing matches once.
+    static let typingPause: Duration = .milliseconds(150)
 }

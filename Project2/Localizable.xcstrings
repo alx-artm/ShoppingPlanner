@@ -34,6 +34,17 @@
         }
       }
     },
+    "Groups" : {
+      "comment" : "Home search results: header of the section with matching groups.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Группы"
+          }
+        }
+      }
+    },
     "iCloud is available again. Sync turns on the next time you open Sumwise." : {
       "comment" : "Settings, iCloud row footer: the account came back while the app runs; the store opened without iCloud this launch.",
       "localizations" : {
@@ -63,6 +74,219 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Оставить на устройстве"
+          }
+        }
+      }
+    },
+    "Note: %@" : {
+      "comment" : "Home search result: the part of an item's note that matches the search.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заметка: %@"
+          }
+        }
+      }
+    },
+    "Search Lists and Items" : {
+      "comment" : "Home search field prompt (spec 16 SR-19).",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск по спискам и товарам"
+          }
+        }
+      }
+    },
+    "search.archived" : {
+      "comment" : "Home search result: mark after the list name of a group or item whose list is archived.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archived"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В архиве"
+          }
+        }
+      }
+    },
+    "search.group.a11y" : {
+      "comment" : "VoiceOver label of a group in Home search results: group name, list name, item count.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group, %1$@, in %2$@, %#@items@"
+          },
+          "substitutions" : {
+            "items" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg item"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg items"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Группа, %1$@, в списке %2$@, %#@items@"
+          },
+          "substitutions" : {
+            "items" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg товара"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg товаров"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg товар"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg товара"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "search.group.subtitle" : {
+      "comment" : "Home search result for a group, second line: the list name and the group's item count.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %#@items@"
+          },
+          "substitutions" : {
+            "items" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg item"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg items"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %#@items@"
+          },
+          "substitutions" : {
+            "items" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg товара"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg товаров"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg товар"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg товара"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "search.item.a11y" : {
+      "comment" : "VoiceOver label of an item in Home search results: item name, list name, group name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, in %2$@, %3$@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, в списке %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "Show in List" : {
+      "comment" : "Home search result, context menu: open the result's list.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать в списке"
           }
         }
       }
@@ -2638,16 +2862,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Поиск в архиве"
-          }
-        }
-      }
-    },
-    "Search Lists" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Поиск списков"
           }
         }
       }

@@ -942,3 +942,23 @@ extension ListDetailScreen {
     var archivedBanner: XCUIElement { app.descendants(matching: .any)["list.archivedBanner"].firstMatch }
     var archivedBannerRestoreButton: XCUIElement { app.buttons["list.archivedBanner.restoreButton"] }
 }
+
+// MARK: - Home search results (spec 16)
+
+extension HomeScreen {
+    /// Section headers of the results (SR-09).
+    var searchItemsSection: XCUIElement { app.staticTexts["home.searchItemsSection"] }
+    var searchGroupsSection: XCUIElement { app.staticTexts["home.searchGroupsSection"] }
+
+    /// An item result ("search.item.<uuid>"); its VoiceOver label starts with the item name (SR-12).
+    func itemResult(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@",
+                                         "search.item.", "\(name),")).firstMatch
+    }
+
+    /// A group result ("search.group.<uuid>"); its label is "Group, <name>, in <list>, …" (SR-53).
+    func groupResult(_ name: String, inList list: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
+                                         "search.group.", ", \(name), in \(list),")).firstMatch
+    }
+}
