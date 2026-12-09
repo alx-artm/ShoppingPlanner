@@ -67,6 +67,8 @@ struct ListViewInside: View {
 
     /// The last swipe-deleted item, while its "Undo" toast is on screen (LD-09).
     @State private var deletedItem: DeletedItem?
+    /// The last bulk check-off, while its "Undo" toast is on screen (spec 17 BC-14).
+    @State private var bulkCheck: BulkCheckChange?
 
     /// An item picked in the purchase bar or a search result, to scroll to once its row is in
     /// the list (LD-27, SR-22).
@@ -300,6 +302,19 @@ struct ListViewInside: View {
             try? await Task.sleep(for: DeletedItem.duration)
             if !Task.isCancelled { deletedItem = nil }
         }
+        .task(id: bulkCheck?.id) {
+            guard bulkCheck != nil else { return }
+            try? await Task.sleep(for: UndoToast.duration)
+            if !Task.isCancelled { bulkCheck = nil }
+        }
+        // BC-17: one haptic per bulk action, not one per item; nothing for its Undo.
+        .sensoryFeedback(trigger: bulkCheck?.id) { _, _ in
+            switch bulkCheck?.kind {
+            case .markedBought: .success
+            case .unchecked: .selection
+            case nil: nil
+            }
+        }
         .task(id: highlight) {
             guard let highlight else { return }
             try? await Task.sleep(for: highlight.duration)
@@ -428,6 +443,10 @@ struct ListViewInside: View {
                 UndoToast(deleted: deletedItem) { undoDelete(deletedItem) }
                     .transition(toastTransition)
             }
+            if let bulkCheck {
+                UndoToast(bulkCheck: bulkCheck) { undoBulkCheck(bulkCheck) }
+                    .transition(toastTransition)
+            }
             // Never scrolls away (LD-10); hidden during inline add (M7.5) and, until
             // tapped, one line at accessibility text sizes (LD-33).
             if showsSummaryBar {
@@ -438,6 +457,7 @@ struct ListViewInside: View {
         }
         .animation(reduceMotion ? nil : .snappy, value: showsSummaryBar)
         .animation(reduceMotion ? nil : .snappy, value: deletedItem)
+        .animation(reduceMotion ? nil : .snappy, value: bulkCheck)
         .animation(reduceMotion ? nil : .snappy, value: duplicateShownHere)
     }
 
@@ -546,7 +566,11 @@ struct ListViewInside: View {
                 onRename: { startRename(group) },
                 onAddItem: { startInline(in: group) },
                 onDelete: { requestDelete(group) },
-                isFiltering: filter != nil
+                isFiltering: filter != nil,
+                // BC-13: not while filtering or reordering.
+                bulkAction: BulkCheckMenu.groupAction(for: group, isFiltering: filter != nil,
+                                                      isReordering: isReorderingItems),
+                onBulkAction: { performBulkAction($0, on: group) }
             )
             // SR-36: which headers are on screen.
             .onAppear { visibleRows.targets.insert(.group(group.uuid)) }
@@ -872,6 +896,15 @@ struct ListViewInside: View {
                     : Label("Show Completed", systemImage: "eye")
             }
             .accessibilityIdentifier("listDetail.menu.toggleCompleted")
+            // Spec 17 §6.2: only when something is bought (BC-12); not while filtering (BC-13).
+            // Reorder Items shows no ⋯ at all. Hide Completed stays as it is (BC-15).
+            if BulkCheckMenu.showsListUncheckAll(for: list, isFiltering: isFiltering,
+                                                 isReordering: isReorderingItems) {
+                Button(BulkCheckText.uncheckAll, systemImage: GroupBulkAction.uncheckAll.systemImage) {
+                    performBulkCheck { store.uncheckAll(in: list) }
+                }
+                .accessibilityIdentifier("listDetail.menu.uncheckAll")
+            }
 
             let groups = list.sortedGroups
             if !groups.isEmpty {
@@ -970,7 +1003,32 @@ struct ListViewInside: View {
     private func delete(_ item: ItemModel) {
         let snapshot = ItemSnapshot(item)
         animated { store.deleteItem(item) }
+        // BC-16: one toast at a time; the newest replaces the other.
+        bulkCheck = nil
         deletedItem = DeletedItem(snapshot: snapshot)
+    }
+
+    private func performBulkAction(_ action: GroupBulkAction, on group: GroupModel) {
+        switch action {
+        case .markAllBought: performBulkCheck { store.markAllBought(in: group) }
+        case .uncheckAll: performBulkCheck { store.uncheckAll(in: group) }
+        }
+    }
+
+    /// Spec 17: no confirmation (BC-D6 A), an "Undo" toast instead, the same text said by
+    /// VoiceOver (BC-22). Rows move to their places animated, not with Reduce Motion (BC-15).
+    private func performBulkCheck(_ operation: () -> BulkCheckChange) {
+        var change: BulkCheckChange?
+        animated { change = operation() }
+        guard let change, !change.isEmpty else { return }
+        deletedItem = nil // BC-16: the newest toast replaces the other.
+        bulkCheck = change
+        AccessibilityNotification.Announcement(change.message).post()
+    }
+
+    private func undoBulkCheck(_ change: BulkCheckChange) {
+        animated { store.undo(change) }
+        bulkCheck = nil
     }
 
     private func undoDelete(_ deleted: DeletedItem) {

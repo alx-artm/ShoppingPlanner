@@ -5,7 +5,8 @@
 //  "Deleted · Undo" after a swipe-delete (spec 04 LD-09, owner decision
 //  2026-11-13): no confirmation per item, but a 4-second way back.
 //  The same capsule says "Copy of “Eva” created · Undo" after a list's
-//  Duplicate (spec 02 HM-41).
+//  Duplicate (spec 02 HM-41), and "5 items marked bought · Undo" after a
+//  bulk check-off (spec 17).
 //
 
 import SwiftUI
@@ -21,7 +22,8 @@ struct DeletedItem: Identifiable, Equatable {
 
 struct UndoToast: View {
     let message: Text
-    /// "undoToast" (deleted item) or "duplicateToast"; the button is "<identifier>.undoButton".
+    /// "undoToast" (deleted item), "duplicateToast" or "bulkCheckToast"; the button is
+    /// "<identifier>.undoButton".
     var identifier = "undoToast"
     let onUndo: () -> Void
 
@@ -43,6 +45,13 @@ struct UndoToast: View {
     init(duplicate: RecentDuplicate, onUndo: @escaping () -> Void) {
         self.message = Text(DuplicateText.created(originalName: duplicate.originalName))
         self.identifier = "duplicateToast"
+        self.onUndo = onUndo
+    }
+
+    /// "5 items marked bought" / "5 items unchecked" after a bulk action (spec 17 BC-14, BC-15).
+    init(bulkCheck: BulkCheckChange, onUndo: @escaping () -> Void) {
+        self.message = Text(verbatim: bulkCheck.message)
+        self.identifier = "bulkCheckToast"
         self.onUndo = onUndo
     }
 
