@@ -120,6 +120,7 @@ jobs:
               -only-testing:Project2UITests/ArchiveUITests
               -only-testing:Project2UITests/ListDetailLayoutUITests
               -only-testing:Project2UITests/LinkTileUITests
+              -only-testing:Project2UITests/ListSearchUITests
             artifact: UITestResults-1
 
           - name: UI Tests (2/2)

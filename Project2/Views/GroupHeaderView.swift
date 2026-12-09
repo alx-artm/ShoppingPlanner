@@ -19,6 +19,9 @@ struct GroupHeaderView: View {
     let onRename: () -> Void
     let onAddItem: () -> Void
     let onDelete: () -> Void
+    /// The list's search is filtering (spec 16 S-2): the group shows expanded whatever its stored
+    /// state, a tap doesn't collapse it, and there is no "Add Item" (SR-32, SR-34).
+    var isFiltering = false
 
     @Environment(LocalUIState.self) private var uiState
     @Environment(\.locale) private var locale
@@ -44,11 +47,15 @@ struct GroupHeaderView: View {
         .textCase(nil)
     }
 
-    private var isExpanded: Bool { uiState.isExpanded(group.uuid) }
+    private var isExpanded: Bool {
+        ListFilter.showsExpanded(stored: uiState.isExpanded(group.uuid), isFiltering: isFiltering)
+    }
     private var itemCount: Int { group.items?.count ?? 0 }
 
     private var toggleButton: some View {
         Button {
+            // SR-32: the stored state is left alone while filtering.
+            guard !isFiltering else { return }
             withAnimation(reduceMotion ? nil : .default) {
                 uiState.setExpanded(!isExpanded, for: group.uuid)
             }
@@ -146,8 +153,10 @@ struct GroupHeaderView: View {
         Menu {
             Button("Rename", systemImage: "pencil", action: onRename)
                 .accessibilityIdentifier("group.menu.rename")
-            Button("Add Item", systemImage: "plus", action: onAddItem)
-                .accessibilityIdentifier("group.menu.addItem")
+            if !isFiltering {
+                Button("Add Item", systemImage: "plus", action: onAddItem)
+                    .accessibilityIdentifier("group.menu.addItem")
+            }
             Divider()
             Button("Delete Group", systemImage: "trash", role: .destructive, action: onDelete)
                 .accessibilityIdentifier("group.menu.delete")

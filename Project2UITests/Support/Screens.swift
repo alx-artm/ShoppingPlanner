@@ -962,3 +962,15 @@ extension HomeScreen {
                                          "search.group.", ", \(name), in \(list),")).firstMatch
     }
 }
+
+// MARK: - Search This List (spec 16 S-2)
+
+extension ListDetailScreen {
+    /// 🔍 before ⋯ in the top toolbar.
+    var searchButton: XCUIElement { app.buttons["listDetail.searchButton"] }
+    var searchField: XCUIElement { app.searchFields["Search This List"] }
+    /// The system button that closes the field ("close" on iOS 26, "Cancel" on older systems).
+    var searchCancelButton: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label IN %@", ["close", "Close", "Cancel"])).firstMatch
+    }
+}
