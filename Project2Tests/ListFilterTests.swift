@@ -48,31 +48,31 @@ struct ListFilterTests {
 
     @Test("SR-30 only matching items and their groups stay")
     func itemMatch() throws {
-        let filter = try #require(filter("toast"))
+        let filter = try #require(self.filter("toast"))
         #expect(filter.groups == [ListFilter.Group(id: kitchen, matchesName: false, itemIDs: [toaster])])
         #expect(filter.itemIDs(in: bathroom) == nil, "a group with no match is hidden")
     }
 
     @Test("SR-30 the item fields of SR-04: note and link host match too")
     func noteAndHost() throws {
-        let byHost = try #require(filter("ikea"))
+        let byHost = try #require(self.filter("ikea"))
         #expect(byHost.groups.map(\.id) == [bathroom])
         #expect(byHost.itemIDs(in: bathroom) == [wallPaint])
 
-        let byNote = try #require(filter("towel kitchen"))
+        let byNote = try #require(self.filter("towel kitchen"))
         // The Kitchen group's name has "kitchen" but not "towel": only the towel matches.
         #expect(byNote.groups == [ListFilter.Group(id: bathroom, matchesName: false, itemIDs: [towel])])
     }
 
     @Test("SR-01 the same folding as Home: case and diacritics")
     func folding() throws {
-        let filter = try #require(filter("KETTLÉ"))
+        let filter = try #require(self.filter("KETTLÉ"))
         #expect(filter.itemIDs(in: kitchen) == [kettle])
     }
 
     @Test("SR-31 D-7 A: a group name match shows the whole group")
     func groupNameMatch() throws {
-        let filter = try #require(filter("garden"))
+        let filter = try #require(self.filter("garden"))
         #expect(filter.groups == [ListFilter.Group(id: garden, matchesName: true, itemIDs: [hose])])
 
         // "kitchen" is the Kitchen group (all its items) and the towel's note.
@@ -93,7 +93,7 @@ struct ListFilterTests {
 
     @Test("SR-33 bought items are included, after the not-bought ones, in list order")
     func boughtItemsIncluded() throws {
-        let filter = try #require(filter("paint"))
+        let filter = try #require(self.filter("paint"))
         #expect(filter.groups == [
             ListFilter.Group(id: kitchen, matchesName: false, itemIDs: [paint]),
             ListFilter.Group(id: bathroom, matchesName: false, itemIDs: [wallPaint]),
@@ -102,7 +102,7 @@ struct ListFilterTests {
 
     @Test("SR-36 no match: the filter is empty")
     func noMatch() throws {
-        let filter = try #require(filter("sofa"))
+        let filter = try #require(self.filter("sofa"))
         #expect(filter.isEmpty)
     }
 
@@ -116,7 +116,7 @@ struct ListFilterTests {
 
     @Test("SR-20 a reveal clears the list's search only when it hides the target")
     func hidesTarget() throws {
-        let filter = try #require(filter("toast"))
+        let filter = try #require(self.filter("toast"))
         #expect(!filter.hides(.item(toaster)))
         #expect(!filter.hides(.group(kitchen)))
         #expect(filter.hides(.item(kettle)))
