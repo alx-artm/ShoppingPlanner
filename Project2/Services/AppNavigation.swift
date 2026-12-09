@@ -31,8 +31,17 @@ final class AppNavigation {
             if let recent = recentDuplicate, selectedListID != recent.copyID {
                 recentDuplicate = nil
             }
+            // A reveal is for one list: leaving it before it was taken drops it.
+            if let reveal = requestedReveal, selectedListID != reveal.listID {
+                requestedReveal = nil
+            }
         }
     }
+
+    /// A jump from a Home search result (spec 16 §6, SR-20…SR-29): the list screen takes it
+    /// once (`takeReveal`) when it appears, or at once if it is already on screen (iPad).
+    /// Never persisted: a new launch reveals nothing (SR-29).
+    private(set) var requestedReveal: RevealRequest?
 
     /// Screens pushed in Home's column (the sidebar): only the Archive today (spec 10, AR-14).
     var sidebarPath: [SidebarRoute] = []
@@ -89,6 +98,21 @@ final class AppNavigation {
 
     func select(_ list: ListModel) {
         selectedListID = list.uuid
+    }
+
+    /// Opens `listID` and asks its screen to scroll to `target` and highlight it (SR-20). iPhone
+    /// pushes the list; iPad shows it in the detail column, or reveals at once if it is open.
+    /// `opensItem`: "Edit Item…" in the result's menu also opens the item card (SR-18).
+    func reveal(_ target: RevealTarget, inList listID: UUID, opensItem: Bool = false) {
+        selectedListID = listID
+        requestedReveal = RevealRequest(listID: listID, target: target, opensItem: opensItem)
+    }
+
+    /// Hands the reveal for `listID` to its screen once and forgets it.
+    func takeReveal(for listID: UUID) -> RevealRequest? {
+        guard let request = requestedReveal, request.listID == listID else { return nil }
+        requestedReveal = nil
+        return request
     }
 
     /// Duplicates `list` and opens the copy (spec 02 HM-39, spec 10 AR-04): iPhone pushes it,

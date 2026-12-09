@@ -35,11 +35,49 @@ final class SearchUITests: XCTestCase {
 
         result.tap()
         app.navigationBars["Eva"].waitToAppear()
-        ListDetailScreen(app: app).itemRow("Scooter").waitToAppear()
+        let list = ListDetailScreen(app: app)
+        let row = list.itemRow("Scooter").waitToAppear()
         XCTAssertFalse(app.buttons["itemEdit.doneButton"].exists, "D-1: the item card does not open")
+        // SR-22: the row is revealed where it can be seen, not under the summary bar.
+        XCTAssertTrue(row.isHittable, "SR-22")
+        if list.summary.exists {
+            XCTAssertLessThanOrEqual(row.frame.maxY, list.summary.frame.minY + 1, "SR-22")
+        }
 
         if isPad {
             XCTAssertTrue(home.itemResult("Scooter").exists, "SR-26: the results stay in the sidebar")
         }
     }
+
+    /// Full. SR-21: a group result opens the list with that group's header at the top, just
+    /// under the navigation bar, as after "Add Group". The group is in the middle of a long
+    /// list (seeded), so the screen must scroll for it.
+    @MainActor
+    func testHomeSearchGroupPutsHeaderAtTop() {
+        let app = Launch.app(alexExtraGroups: Self.extraGroups)
+        let home = HomeScreen(app: app).waitUntilShown()
+
+        home.search("office")
+        home.searchGroupsSection.waitToAppear()
+        home.groupResult("Office", inList: "Alex").waitToAppear().tap()
+
+        let navigationBar = app.navigationBars["Alex"].waitToAppear()
+        let list = ListDetailScreen(app: app)
+        let header = list.groupHeader("Office").waitToAppear()
+        // The push and the scroll animate; wait for the header to settle under the bar. The gap
+        // is the section spacing and the header's own top inset (LD-30), about 16 pt.
+        let atTop = NSPredicate { _, _ in
+            let gap = header.frame.minY - navigationBar.frame.maxY
+            return gap >= -2 && gap <= 24
+        }
+        let settled = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: atTop, object: nil)], timeout: 5)
+        XCTAssertEqual(settled, .completed,
+                       "SR-21: header at \(header.frame.minY), bar ends at \(navigationBar.frame.maxY)")
+        // The group before it has scrolled up out of sight.
+        XCTAssertFalse(list.groupHeader("Hall").isHittable, "SR-21: Office is the first group on screen")
+    }
+
+    /// Enough empty groups after Alex's own that "Office" can't be shown without scrolling.
+    private static let extraGroups = ["Garage", "Hall", "Office", "Pantry", "Studio", "Yard",
+                                      "Attic", "Cellar", "Porch", "Shed", "Balcony", "Loft"]
 }

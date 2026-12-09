@@ -34,6 +34,17 @@
         }
       }
     },
+    "Edit Item…" : {
+      "comment" : "Home search result, context menu: open the item's list on the item, then its card.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить товар…"
+          }
+        }
+      }
+    },
     "Groups" : {
       "comment" : "Home search results: header of the section with matching groups.",
       "localizations" : {
