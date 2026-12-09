@@ -2,7 +2,8 @@ name: CI
 
 # Test diet (M7.6, DECISIONS Р-34, LESSONS lesson 26): two test sets, one workflow.
 #
-# - Smoke (on every pull request and on push to main): all unit tests + ~35 UI tests on
+# - Smoke (on every pull request and on push to main): all unit tests except the timing
+#   ones (SearchPerformanceTests, nightly only) + ~35 UI tests on
 #   the main user paths, the iPad-only behaviour and the bugs we actually hit. Goal: a PR
 #   is checked in 15–20 min instead of ~60.
 # - Full (nightly at 02:00 UTC, and by hand: Actions → CI → Run workflow, e.g. before a
@@ -79,9 +80,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Timing tests (SearchPerformanceTests, spec 16 SR-51) are noisy on shared runners:
+          # nightly only, so the smoke run skips them.
           - name: Unit Tests
             device: iPhone 17 Pro
-            smoke: -only-testing:Project2Tests
+            smoke: >-
+              -only-testing:Project2Tests
+              -skip-testing:Project2Tests/SearchPerformanceTests
             full: -only-testing:Project2Tests
             artifact: UnitTestResults
 
