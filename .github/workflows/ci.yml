@@ -7,7 +7,9 @@ name: CI
 #   the main user paths, the iPad-only behaviour and the bugs we actually hit. Goal: a PR
 #   is checked in 15–20 min instead of ~60.
 # - Full (nightly at 02:00 UTC, and by hand: Actions → CI → Run workflow, e.g. before a
-#   release): all unit tests + every UI test class (iPhone in two shards + iPad).
+#   release): all unit tests + every UI test class (iPhone in two shards + iPad). The timing
+#   tests run in a step of their own after the other unit tests, one test at a time (see
+#   "Timing tests" below).
 #   Look at the nightly run in the morning: a UI bug outside the smoke set shows up there,
 #   not in the PR (the price of the diet).
 #   Push to main runs smoke, not full: the PR has just run on the same code, and a full
@@ -81,13 +83,17 @@ jobs:
       matrix:
         include:
           # Timing tests (SearchPerformanceTests, spec 16 SR-51) are noisy on shared runners:
-          # nightly only, so the smoke run skips them.
+          # nightly only, so the smoke run skips them. The full run skips them here too and runs
+          # them in the "Timing tests" step, not in parallel with ~1,700 other tests (main run
+          # 48540847087 failed them on time only).
           - name: Unit Tests
             device: iPhone 17 Pro
             smoke: >-
               -only-testing:Project2Tests
               -skip-testing:Project2Tests/SearchPerformanceTests
-            full: -only-testing:Project2Tests
+            full: >-
+              -only-testing:Project2Tests
+              -skip-testing:Project2Tests/SearchPerformanceTests
             artifact: UnitTestResults
 
           # Smoke shards are balanced by the per-test times of run 45796083873 (~10 min each).
@@ -281,9 +287,38 @@ jobs:
             -test-iterations 2 \
             | xcbeautify --renderer github-actions
 
+      # Timing tests (spec 16 SR-51), full suite only: alone and one test at a time
+      # (-parallel-testing-enabled NO), so the clock measures the search code, not the other
+      # unit tests competing for the runner's cores. The test itself takes the best of 5 runs.
+      # `!cancelled()`: it runs even when the step above failed, so a red night shows both;
+      # its own failure fails the job like any other step.
+      - name: Timing tests (${{ env.SUITE }})
+        if: matrix.name == 'Unit Tests' && env.SUITE == 'full' && !cancelled()
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project Project2.xcodeproj \
+            -scheme Project2 \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath DerivedData \
+            -only-testing:Project2Tests/SearchPerformanceTests \
+            -parallel-testing-enabled NO \
+            -resultBundlePath TimingTestResults.xcresult \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 300 \
+            -retry-tests-on-failure \
+            -test-iterations 2 \
+            | xcbeautify --renderer github-actions
+
+      # Both result bundles; the timing one exists only in a full "Unit Tests" run, and a
+      # missing path is a warning, not an error.
       - name: Upload test results
         if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
-          path: TestResults.xcresult
+          path: |
+            TestResults.xcresult
+            TimingTestResults.xcresult
+          if-no-files-found: warn
