@@ -173,15 +173,16 @@ final class ICloudSyncMonitorTests {
                           defaults: defaults, notificationCenter: center)
     }
 
-    /// Polls a condition the monitor reaches through its own tasks.
-    private func eventually(_ condition: () -> Bool, timeout: Duration = .seconds(5)) async -> Bool {
+    /// Polls a condition the monitor reaches through its own tasks. Async, so it can also read
+    /// the `FakeAccount` actor.
+    private func eventually(_ condition: () async -> Bool, timeout: Duration = .seconds(5)) async -> Bool {
         let clock = ContinuousClock()
         let deadline = clock.now + timeout
         while clock.now < deadline {
-            if condition() { return true }
+            if await condition() { return true }
             try? await Task.sleep(for: .milliseconds(20))
         }
-        return condition()
+        return await condition()
     }
 
     @Test("DM-27 without iCloud in the build: Off, no waiting, start() does nothing")
@@ -252,7 +253,12 @@ final class ICloudSyncMonitorTests {
         #expect(await eventually { monitor.status == .on })
         let before = await account.calls
         center.post(name: .CKAccountChanged, object: nil)
-        // Give a second observer (if there were one) time to refresh too.
+        // First wait (generously) for the refresh the one observer must make: under load it can
+        // take longer than any fixed sleep.
+        #expect(await eventually({ await account.calls >= before + 1 }, timeout: .seconds(10)))
+        // Both observers would run in the same synchronous post() and start their refresh tasks
+        // back to back, so a second one lands right after the first: a short grace period is
+        // enough to see it.
         try? await Task.sleep(for: .milliseconds(300))
         #expect(await account.calls == before + 1)
     }

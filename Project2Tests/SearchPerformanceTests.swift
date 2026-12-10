@@ -6,7 +6,12 @@
 //  index takes ≤ 500 ms, matching a 1-character query over it ≤ 200 ms, on the CI simulator.
 //
 //  Nightly only: timing tests are noisy (M7.6), so the smoke run (every PR) skips this suite
-//  with `-skip-testing:Project2Tests/SearchPerformanceTests` (.github/workflows/ci.yml).
+//  with `-skip-testing:Project2Tests/SearchPerformanceTests` (.github/workflows/ci.yml). The
+//  full run skips it in the main unit step too and runs it in its own step, not in parallel
+//  with the other ~1,700 tests.
+//  Best of N: each step runs `runs` times and the fastest run is compared to the limit
+//  (standard benchmarking). Scheduler noise only ever adds time, so the minimum is the
+//  closest to the code's own cost: a real regression still makes every run slow.
 //  Run it locally like any other test. Values only: no SwiftData store, so the numbers are
 //  the search core's own.
 //
@@ -23,6 +28,14 @@ struct SearchPerformanceTests {
 
     static let buildLimit: Duration = .milliseconds(500)
     static let matchLimit: Duration = .milliseconds(200)
+    /// How many times each step runs; the fastest one counts.
+    static let runs = 5
+
+    /// The fastest of `runs` timings of `work`.
+    static func fastest(_ work: () -> Void) -> Duration {
+        let clock = ContinuousClock()
+        return (0..<runs).map { _ in clock.measure(work) }.min()!
+    }
 
     /// Realistic names and notes in both scripts, so folding has real work to do.
     static func sources() -> [SearchIndex.ListSource] {
@@ -45,21 +58,20 @@ struct SearchPerformanceTests {
         }
     }
 
-    @Test("SR-51 building the index of 20,000 items takes ≤ 500 ms; matching 1 character ≤ 200 ms")
+    @Test("SR-51 building the index of 20,000 items takes ≤ 500 ms; matching 1 character ≤ 200 ms (best of 5)")
     func twentyThousandItems() {
         let sources = Self.sources()
-        let clock = ContinuousClock()
 
         var index = SearchIndex.empty
-        let build = clock.measure { index = SearchIndex(sources: sources) }
+        let build = Self.fastest { index = SearchIndex(sources: sources) }
         #expect(index.items.count == Self.listCount * Self.groupsPerList * Self.itemsPerGroup)
-        #expect(build <= Self.buildLimit, "building took \(build)")
+        #expect(build <= Self.buildLimit, "building took \(build) at best of \(Self.runs)")
 
         // "a" and "о" match most rows: the worst case is ranking and sorting nearly everything.
         for query in ["a", "о", "z"] {
             var results = SearchResults.none
-            let match = clock.measure { results = SearchResults(index: index, query: query) }
-            #expect(match <= Self.matchLimit, "matching \"\(query)\" took \(match)")
+            let match = Self.fastest { results = SearchResults(index: index, query: query) }
+            #expect(match <= Self.matchLimit, "matching \"\(query)\" took \(match) at best of \(Self.runs)")
             _ = results
         }
     }
