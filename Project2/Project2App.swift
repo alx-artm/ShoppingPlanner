@@ -135,6 +135,15 @@ final class AppBootstrap {
 
     private func launch() async {
         let location = AppEnvironment.storeLocationAfterMigration()
+        #if DEBUG
+        if LaunchConfiguration.wantsDemoDataOnDisk {
+            // App Preview video A (spec 18 DD-6): demo lists in the on-disk store, never synced,
+            // so they can't reach an iCloud account signed in on the recording simulator.
+            logger.notice("Demo data on disk: iCloud sync off for this launch")
+            finish(Result { try AppEnvironment.makeWithDemoDataOnDisk(location: location) })
+            return
+        }
+        #endif
         let account: ICloudAccount = location.usesCloudKit ? await ICloudSyncMonitor.launchAccount() : .unavailable
         let decision = LaunchDecision.decide(buildSyncs: location.usesCloudKit, account: account,
                                              syncedSinceLastAnswer: syncState.syncedSinceLastAnswer)
@@ -258,6 +267,17 @@ struct AppEnvironment {
                     settings: AppSettings(sharedDefaults: SharedDefaults.appGroup), location: location,
                     storeSyncs: syncs, shareInbox: ShareInbox(context: container.mainContext))
     }
+
+    #if DEBUG
+    /// `-UITestsDemoDataOnDisk` (spec 18 DD-6): the normal on-disk store without CloudKit,
+    /// filled with `DemoData` in the launch language if it has no lists yet.
+    static func makeWithDemoDataOnDisk(location: StoreLocation) throws -> AppEnvironment {
+        let environment = try make(location: location, syncs: false)
+        let pictures = LaunchConfiguration.demoPicturesDirectory.map(DemoData.loadPictures(from:)) ?? [:]
+        try DemoData.populateIfEmpty(environment.container.mainContext, language: .forLaunch(), pictures: pictures)
+        return environment
+    }
+    #endif
 
     /// The store location for this launch, after moving a store left in the app's own
     /// folder by a build without the App Group (`StoreMigrator`). If the move fails, this

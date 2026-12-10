@@ -15,13 +15,16 @@ import SwiftData
 ///
 /// | List (Home order)  | Pinned | Currency, budget        | State                                        |
 /// |--------------------|--------|-------------------------|----------------------------------------------|
-/// | Christmas Gifts    | yes    | USD 600 / RUB 60 000    | 542 planned, 229 bought (42 %), 58 to spare  |
-/// | Kitchen Renovation | yes    | USD 4,500 / RUB 450 000 | 4,780 planned: 280 over; 3 ★; 4 links        |
+/// | Family Gifts       | yes    | USD 600 / RUB 60 000    | 542 planned, 229 bought (42 %), 58 to spare  |
+/// | Kitchen Renovation | yes    | USD 4,500 / RUB 450 000 | 4,780 planned: 280 over; 1,390 bought (29 %); 3 ★; 4 links |
 /// | Trip to Lisbon     | yes    | EUR 1,800 (both)        | 1,710 planned, 1,100 bought (64 %)           |
-/// | Weekly Groceries   | no     | USD 120 / RUB 12 000    | 8 items                                      |
-/// | Moving             | no     | —                       | 4 groups of the Moving template              |
+/// | Weekly Groceries   | no     | USD 120 / RUB 12 000    | 9 items, Milk not bought                     |
+/// | Moving             | no     | —                       | the Moving template's 4 groups + Kitchen     |
 /// | Back to School     | no     | USD 300 / RUB 30 000    |                                              |
 /// | Birthday Party     | —      | USD                     | archived, so Home shows the Archive row      |
+///
+/// Search "milk" / «молок» (spec 18 §2.3, S4 and video B) finds Milk, Oat milk, Milk frother and,
+/// in the archive, Coconut milk. The names are evergreen: no holiday wording (spec 18 SM-03).
 ///
 /// No real brands: hosts are made up (`nordhome.shop`, `lumenlights.store`, ...), pictures are
 /// our own illustrations (`AppStore/demo-pictures`), handed over by the UI test.
@@ -100,6 +103,18 @@ enum DemoData {
         return pictures
     }
 
+    /// `-UITestsDemoDataOnDisk` (spec 18 DD-6): fills a store that has no lists yet and leaves a
+    /// filled one alone, so relaunching the app (after a share, between takes) never doubles the
+    /// data. Returns whether it filled the store.
+    @MainActor
+    @discardableResult
+    static func populateIfEmpty(_ context: ModelContext, language: Language,
+                                pictures: [Picture: Data] = [:]) throws -> Bool {
+        guard try context.fetchCount(FetchDescriptor<ListModel>()) == 0 else { return false }
+        try populate(context, language: language, pictures: pictures)
+        return true
+    }
+
     @MainActor
     @discardableResult
     static func populate(_ context: ModelContext, language: Language,
@@ -150,8 +165,8 @@ enum DemoData {
             }
         }
 
-        // Christmas Gifts: 542 planned, 229 bought, 58 to spare.
-        let gifts = makeList(tr("Christmas Gifts", "Подарки на Новый год"), icon: "gift", color: .green,
+        // Family Gifts: 542 planned, 229 bought, 58 to spare.
+        let gifts = makeList(tr("Family Gifts", "Подарки близким"), icon: "gift", color: .green,
                              pinned: true, sortIndex: 0, currency: localCurrency, budget: 600 * scale)
         addGroup(tr("Mom", "Мама"), to: gifts, sortIndex: 0, priceScale: scale, items: [
             Item(name: tr("Cashmere scarf", "Кашемировый шарф"), price: 95, bought: true,
@@ -178,7 +193,8 @@ enum DemoData {
             Item(name: tr("Candle set", "Набор свечей"), price: 18, quantity: 3),
         ])
 
-        // Kitchen Renovation: 4,780 planned against 4,500 (280 over); must-haves 2,470.
+        // Kitchen Renovation: 4,780 planned against 4,500 (280 over); must-haves 2,470;
+        // 1,390 bought (range hood, tiles, faucet: 29 %), so the hero tile's bar is not empty.
         // "Oak side table" is not here: S3 adds it with the Share composer.
         let renovation = makeList(tr("Kitchen Renovation", "Ремонт кухни"), icon: "paintbrush", color: .blue,
                                   pinned: true, sortIndex: 1, currency: localCurrency, budget: 4_500 * scale,
@@ -188,7 +204,7 @@ enum DemoData {
                  link: Link(url: "https://hearthware.store/p/induction-cooktop-80",
                             title: tr("Induction cooktop, 80 cm", "Индукционная панель, 80 см"),
                             picture: .cooktop)),
-            Item(name: tr("Range hood", "Вытяжка"), price: 640, mustHave: true),
+            Item(name: tr("Range hood", "Вытяжка"), price: 640, bought: true, mustHave: true),
         ])
         addGroup(tr("Furniture", "Мебель"), to: renovation, sortIndex: 1, priceScale: scale, id: furnitureGroupID, items: [
             Item(name: tr("Velvet sofa", "Бархатный диван"), price: 1_450,
@@ -206,8 +222,8 @@ enum DemoData {
                             picture: .pendantLamp)),
         ])
         addGroup(tr("Materials", "Материалы"), to: renovation, sortIndex: 3, priceScale: scale, items: [
-            Item(name: tr("Wall tiles, 12 m²", "Плитка, 12 м²"), price: 45, quantity: 12, mustHave: true),
-            Item(name: tr("Kitchen faucet", "Смеситель"), price: 210),
+            Item(name: tr("Wall tiles, 12 m²", "Плитка, 12 м²"), price: 45, quantity: 12, bought: true, mustHave: true),
+            Item(name: tr("Kitchen faucet", "Смеситель"), price: 210, bought: true),
         ])
 
         // Trip to Lisbon, in euros in both languages: 1,710 planned, 1,100 bought.
@@ -239,6 +255,7 @@ enum DemoData {
         addGroup(tr("This week", "На этой неделе"), to: groceries, sortIndex: 0, priceScale: scale, items: [
             Item(name: tr("Apples", "Яблоки"), price: cents(450), bought: true),
             Item(name: tr("Oat milk", "Овсяное молоко"), price: cents(320), quantity: 2, bought: true),
+            Item(name: tr("Milk", "Молоко"), price: cents(290)),
             Item(name: tr("Bread", "Хлеб"), price: cents(380)),
             Item(name: tr("Eggs", "Яйца"), price: cents(420)),
             Item(name: tr("Chicken", "Курица"), price: cents(1150)),
@@ -258,6 +275,9 @@ enum DemoData {
         addGroup(tr("Services", "Услуги"), to: moving, sortIndex: 3, priceScale: scale, items: [
             Item(name: tr("Movers", "Грузчики"), price: 450),
         ])
+        addGroup(tr("Kitchen", "Кухня"), to: moving, sortIndex: 4, priceScale: scale, items: [
+            Item(name: tr("Milk frother", "Вспениватель для молока"), price: 35),
+        ])
 
         let school = makeList(tr("Back to School", "Снова в школу"), icon: "backpack", color: .magenta,
                               pinned: false, sortIndex: 2, currency: localCurrency, budget: 300 * scale)
@@ -275,6 +295,7 @@ enum DemoData {
         addGroup(tr("Party", "Праздник"), to: birthday, sortIndex: 0, priceScale: scale, items: [
             Item(name: tr("Cake", "Торт"), price: 40, bought: true),
             Item(name: tr("Balloons", "Шарики"), price: 15, bought: true),
+            Item(name: tr("Coconut milk", "Кокосовое молоко"), price: cents(350), bought: true),
         ])
 
         try context.save()

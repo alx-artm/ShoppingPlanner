@@ -49,11 +49,11 @@ final class AppStoreScreenshotsUITests: XCTestCase {
         let earbuds: String
 
         static let english = Language(locale: "en-US", language: "en", region: "en_US",
-                                      gifts: "Christmas Gifts", renovation: "Kitchen Renovation",
+                                      gifts: "Family Gifts", renovation: "Kitchen Renovation",
                                       trip: "Trip to Lisbon", daypack: "Daypack",
                                       earbuds: "Wireless earbuds")
         static let russian = Language(locale: "ru", language: "ru", region: "ru_RU",
-                                      gifts: "Подарки на Новый год", renovation: "Ремонт кухни",
+                                      gifts: "Подарки близким", renovation: "Ремонт кухни",
                                       trip: "Поездка в Лиссабон", daypack: "Городской рюкзак",
                                       earbuds: "Беспроводные наушники")
     }
@@ -79,14 +79,14 @@ final class AppStoreScreenshotsUITests: XCTestCase {
 
         let gifts = home.open(card: language.gifts)
         gifts.summary.waitToAppear()
-        // Nothing of the list under the glass summary bar (VP-04).
-        scrollToEnd(app)
+        // From the top (spec 18 §2.2.3): never scrolled, so no rows are hidden under the nav bar
+        // behind a pinned group header (the "ghost row", SM-30) and the first groups show.
+        // S4 and S6 below are taken from the top for the same reason.
         snap(app, language, device, "S2")
         _ = gifts.goBack()
 
         let renovation = home.open(card: language.renovation)
         renovation.mustHaves.waitToAppear()
-        scrollToEnd(app)
         snap(app, language, device, "S4")
         _ = renovation.goBack()
 
@@ -111,7 +111,6 @@ final class AppStoreScreenshotsUITests: XCTestCase {
         app = launch(language, dark: true)
         let trip = HomeScreen(app: app).waitUntilShown().open(card: language.trip)
         trip.purchaseBar.waitToAppear()
-        scrollToEnd(app)
         snap(app, language, device, "S6")
         app.terminate()
     }
@@ -122,8 +121,9 @@ final class AppStoreScreenshotsUITests: XCTestCase {
         var app = launch(language)
         let home = HomeScreen(app: app).waitUntilShown()
         home.open(card: language.renovation).mustHaves.waitToAppear()
-        // The detail column, to its end: nothing under the summary bar (VP-04).
-        scrollToEnd(app, x: 0.7)
+        // The detail column from the top, starting at the Appliances header with all its rows.
+        // Scrolling to the end (1.0) left the pinned header in place while its rows slid under
+        // the nav bar: "Appliances $1,930" without rows (SM-30, not an app bug).
         snap(app, language, device, "P1")
 
         let item = home.open(card: language.gifts).openItem(language.earbuds)
@@ -169,19 +169,6 @@ final class AppStoreScreenshotsUITests: XCTestCase {
         app.launchArguments = arguments
         app.launch()
         return app
-    }
-
-    /// Scrolls the list at `x` (normalized; the detail column on iPad) to its end, so only the
-    /// space after the last row is under the glass summary bar.
-    @MainActor
-    private func scrollToEnd(_ app: XCUIApplication, x: CGFloat = 0.5) {
-        for _ in 0..<3 {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.75))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -600)),
-                        withVelocity: .fast, thenHoldForDuration: 0)
-        }
-        // Let the scroll's momentum and bounce finish.
-        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.5))
     }
 
     /// Waits for animations and pictures to settle, then keeps the screen as an attachment.

@@ -5,6 +5,8 @@
 //  Spec 13 §5.4: the App Store screenshot data (`DemoData`, `-UITestsDemoData`). The frames
 //  promise what these check: three pinned lists, an over-budget renovation with 3 must-haves,
 //  a trip in euros, round roubles in Russian, and an archived list for the Archive row.
+//  Spec 18 §2.3 (DD-1…DD-7, the 1.1 media): evergreen names, a renovation partly bought, and
+//  the search queries of S4 and App Preview video B with the results the storyboard needs.
 //
 
 import Foundation
@@ -47,7 +49,7 @@ struct DemoDataTests {
         #expect(russian.trip.name == "Поездка в Лиссабон")
     }
 
-    @Test("Kitchen Renovation: $280 over budget, 3 must-haves, 4 links with pictures")
+    @Test("Kitchen Renovation: $280 over budget, 29 % bought, 3 must-haves, 4 links with pictures")
     func renovation() throws {
         let pictures = Dictionary(uniqueKeysWithValues: DemoData.Picture.allCases.map { ($0, Data([1])) })
         let lists = try DemoData.populate(container.mainContext, language: .en, pictures: pictures)
@@ -57,6 +59,9 @@ struct DemoDataTests {
         #expect(summary.isOverBudget)
         #expect(summary.mustHaveCount == 3)
         #expect(summary.mustHavePlanned == 2_470)
+        // DD-5: range hood, wall tiles and faucet bought, so the hero tile's bar is not empty.
+        #expect(summary.bought == 1_390)
+        #expect(summary.boughtFraction > 0.25 && summary.boughtFraction < 0.30)
         let links = lists.renovation.allItems.filter { !$0.urlString.isEmpty }
         #expect(links.count == 4)
         #expect(links.allSatisfy { $0.linkImageData != nil && $0.linkHost != nil })
@@ -90,6 +95,76 @@ struct DemoDataTests {
             #expect(lists.trip.currencyCode == "EUR")
         }
     }
+
+    @Test("DD-1: evergreen names, no holiday wording", arguments: [DemoData.Language.en, .ru])
+    func evergreenNames(language: DemoData.Language) throws {
+        let lists = try populate(language)
+        #expect(lists.gifts.name == (language == .en ? "Family Gifts" : "Подарки близким"))
+        let names = lists.all.flatMap { [$0.name] + $0.sortedGroups.map(\.name) + $0.allItems.map(\.name) }
+        let holiday = ["christmas", "new year", "рождеств", "новый год"]
+        #expect(!names.contains { name in holiday.contains { name.lowercased().contains($0) } })
+    }
+
+    @Test("DD-2…DD-4, S4: \"milk\" finds 3 items to tick and 1 in the archive",
+          arguments: [(DemoData.Language.en, "milk"), (.ru, "молок")])
+    func milkSearch(language: DemoData.Language, query: String) throws {
+        let lists = try populate(language)
+        let results = SearchResults(index: SearchIndex(lists: lists.all), query: query)
+        #expect(results.sections == [.items, .archive])
+        // Rank first (name prefix, then word prefix), then not bought before bought (SR-07).
+        let expected = language == .en
+            ? ["Milk", "Milk frother", "Oat milk"]
+            : ["Молоко", "Вспениватель для молока", "Овсяное молоко"]
+        #expect(results.items.map(\.item.name) == expected)
+        #expect(results.items.map(\.list.id) == [lists.groceries, lists.moving, lists.groceries].map(\.uuid))
+        #expect(results.items.map(\.item.isComplete) == [false, false, true])
+        #expect(results.archivedItems.map(\.item.name) == [language == .en ? "Coconut milk" : "Кокосовое молоко"])
+        #expect(results.archivedItems.first?.list.id == lists.birthday.uuid)
+    }
+
+    @Test("Video B: \"eggs\" and \"sofa\" find one item each, not bought",
+          arguments: [(DemoData.Language.en, "eggs", "sofa"), (.ru, "яйц", "диван")])
+    func videoSearches(language: DemoData.Language, eggs: String, sofa: String) throws {
+        let lists = try populate(language)
+        let index = SearchIndex(lists: lists.all)
+        let eggResults = SearchResults(index: index, query: eggs)
+        #expect(eggResults.sections == [.items])
+        #expect(eggResults.items.map(\.item.name) == [language == .en ? "Eggs" : "Яйца"])
+        #expect(eggResults.items.first?.item.isComplete == false)
+        let sofaResults = SearchResults(index: index, query: sofa)
+        #expect(sofaResults.sections == [.items])
+        #expect(sofaResults.items.map(\.item.name) == [language == .en ? "Velvet sofa" : "Бархатный диван"])
+        #expect(sofaResults.items.first?.list.id == lists.renovation.uuid)
+        #expect(sofaResults.items.first?.groupID == DemoData.furnitureGroupID)
+    }
+
+    @Test("Video B: \"light\" inside Kitchen Renovation leaves only Lighting with Pendant lights",
+          arguments: [(DemoData.Language.en, "light"), (.ru, "свет")])
+    func lightFilter(language: DemoData.Language, query: String) throws {
+        let lists = try populate(language)
+        let lighting = try #require(lists.renovation.sortedGroups.first { $0.sortIndex == 2 })
+        let listFilter = try #require(ListFilter(groups: SearchIndex.source(of: lists.renovation).groups,
+                                                 query: query))
+        #expect(listFilter.groups.map(\.id) == [lighting.uuid])
+        #expect(listFilter.groups.first?.itemIDs == lighting.sortedItems.map(\.uuid))
+    }
+
+    @Test("DD-6: the on-disk demo data fills an empty store once, never twice")
+    func populateIfEmpty() throws {
+        let context = container.mainContext
+        #expect(try DemoData.populateIfEmpty(context, language: .en))
+        #expect(try !DemoData.populateIfEmpty(context, language: .en))
+        #expect(try context.fetchCount(FetchDescriptor<ListModel>()) == 7)
+    }
+
+    #if DEBUG
+    @Test("DD-6: -UITestsDemoDataOnDisk counts only without -UITests")
+    func demoDataOnDiskArgument() {
+        #expect(LaunchConfiguration.wantsDemoDataOnDisk(arguments: ["app", "-UITestsDemoDataOnDisk"]))
+        #expect(!LaunchConfiguration.wantsDemoDataOnDisk(arguments: ["app", "-UITests", "-UITestsDemoDataOnDisk"]))
+        #expect(!LaunchConfiguration.wantsDemoDataOnDisk(arguments: ["app", "-UITestsDemoData"]))
+    }
+    #endif
 
     @Test("List colours of the screenshots: no red or orange next to statuses (VP-03)")
     func colors() throws {

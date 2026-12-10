@@ -210,10 +210,36 @@ enum LaunchConfiguration {
     /// demo links have no pictures.
     static let uiTestsDemoPicturesArgument = "-UITestsDemoPictures"
 
-    /// The pictures folder asked for by a UI test, `nil` in a normal launch.
+    /// The pictures folder asked for by a UI test (or, in a DEBUG build, by a
+    /// `-UITestsDemoDataOnDisk` launch), `nil` in a normal launch.
     static var demoPicturesDirectory: URL? {
-        value(after: uiTestsDemoPicturesArgument).map { URL(fileURLWithPath: $0, isDirectory: true) }
+        var path = value(after: uiTestsDemoPicturesArgument)
+        #if DEBUG
+        if path == nil, wantsDemoDataOnDisk {
+            path = argument(after: uiTestsDemoPicturesArgument, in: ProcessInfo.processInfo.arguments)
+        }
+        #endif
+        return path.map { URL(fileURLWithPath: $0, isDirectory: true) }
     }
+
+    #if DEBUG
+    /// DEBUG builds only, WITHOUT `-UITests`: a normal launch on the real on-disk store in the
+    /// App Group folder, filled with `DemoData` when it has no lists yet, never synced with
+    /// iCloud. App Preview video A (spec 18 DD-6, §3.3): the real Share Extension writes to that
+    /// store, so the app must show the demo lists from it, not from an in-memory store.
+    /// Use it on a fresh simulator: `xcrun simctl launch <udid> <bundle id> -UITestsDemoDataOnDisk`
+    /// (add `-AppleLanguages "(ru)"` for Russian, `-UITestsDemoPictures <folder>` for pictures).
+    static let uiTestsDemoDataOnDiskArgument = "-UITestsDemoDataOnDisk"
+
+    static var wantsDemoDataOnDisk: Bool {
+        wantsDemoDataOnDisk(arguments: ProcessInfo.processInfo.arguments)
+    }
+
+    /// `-UITests` wins: its in-memory store is never mixed with the on-disk demo store.
+    static func wantsDemoDataOnDisk(arguments: [String]) -> Bool {
+        arguments.contains(uiTestsDemoDataOnDiskArgument) && !arguments.contains(uiTestsArgument)
+    }
+    #endif
 
     /// Together with `-UITests`, DEBUG builds only: `-UITestsToday 2026-12-15` makes that day
     /// "today" for the seasonal template window (spec 14 HT-06), so a UI test sees the Holiday
@@ -248,9 +274,13 @@ enum LaunchConfiguration {
 
     /// The argument that follows `argument` in a UI test launch, `nil` otherwise.
     private static func value(after argument: String) -> String? {
-        let arguments = ProcessInfo.processInfo.arguments
-        guard isUITesting,
-              let index = arguments.firstIndex(of: argument),
+        guard isUITesting else { return nil }
+        return self.argument(after: argument, in: ProcessInfo.processInfo.arguments)
+    }
+
+    /// The argument that follows `argument` in `arguments`, `nil` when there is none.
+    private static func argument(after argument: String, in arguments: [String]) -> String? {
+        guard let index = arguments.firstIndex(of: argument),
               arguments.indices.contains(index + 1) else { return nil }
         return arguments[index + 1]
     }
