@@ -37,6 +37,8 @@ struct RevealPlan: Equatable, Sendable {
     var target: RevealTarget
     /// Open the item card after the scroll (only for an item, only from "Edit Item…").
     var opensItem = false
+    /// The list's own search hides the target: it is cleared first (SR-20, S-2).
+    var clearsSearch = false
 
     /// A group of the open list, as the plan needs it.
     struct Group: Equatable, Sendable {
@@ -53,20 +55,24 @@ struct RevealPlan: Equatable, Sendable {
     /// SR-20, SR-27. `nil` (the list opens, nothing scrolls) when the target is no longer in
     /// this list (deleted, or moved away by sync meanwhile), or when a sheet or a dialog covers
     /// the list (`isCovered`): the reveal is dropped, never shown later (as HT-13).
+    /// `filter`: the list's own search, when one is active (S-2).
     static func make(for request: RevealRequest, groups: [Group], showsCompleted: Bool,
-                     isCovered: Bool) -> RevealPlan? {
+                     isCovered: Bool, filter: ListFilter? = nil) -> RevealPlan? {
         guard !isCovered else { return nil }
+        let clearsSearch = filter?.hides(request.target) ?? false
         switch request.target {
         case .group(let id):
             guard let group = groups.first(where: { $0.id == id }) else { return nil }
-            return RevealPlan(expandGroup: group.isExpanded ? nil : id, target: request.target)
+            return RevealPlan(expandGroup: group.isExpanded ? nil : id, target: request.target,
+                              clearsSearch: clearsSearch)
         case .item(let id):
             for group in groups {
                 guard let item = group.items.first(where: { $0.id == id }) else { continue }
                 return RevealPlan(expandGroup: group.isExpanded ? nil : group.id,
                                   showCompleted: item.isComplete && !showsCompleted,
                                   target: request.target,
-                                  opensItem: request.opensItem)
+                                  opensItem: request.opensItem,
+                                  clearsSearch: clearsSearch)
             }
             return nil
         }

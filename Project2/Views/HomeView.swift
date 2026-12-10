@@ -55,6 +55,8 @@ struct HomeView: View {
     @State private var searchCache = SearchIndexCache()
     /// The search result tapped last, marked while its list is open next to the sidebar (SR-26).
     @State private var selectedResult: RevealTarget?
+    /// The search field is open; ⌘F opens it when no list is open (SR-59).
+    @State private var isSearchPresented = false
     @State private var editMode: EditMode = .inactive
     @State private var sheet: HomeSheet?
     @State private var listToDelete: ListModel?
@@ -94,7 +96,14 @@ struct HomeView: View {
         .navigationTitle("Lists")
         // M7.5: nothing to search before the first list (HM-14 empty state).
         // SR-56: on regular width the field stays at the top of the sidebar.
-        .listSearch(text: $query, isEnabled: !lists.isEmpty, alwaysVisible: showsListSelection)
+        .listSearch(text: $query, isPresented: $isSearchPresented, isEnabled: !lists.isEmpty,
+                    alwaysVisible: showsListSelection)
+        // SR-59: ⌘F opens this search when no list is open (the open list takes it then).
+        .onChange(of: navigation.findRequests) {
+            if navigation.selectedListID == nil, navigation.sidebarPath.isEmpty, !lists.isEmpty {
+                isSearchPresented = true
+            }
+        }
         // SR-50: results follow the field 150 ms after the last key; clearing is immediate.
         .task(id: query) {
             if !SearchMatcher.words(of: query).isEmpty {
@@ -840,9 +849,10 @@ private extension View {
     /// `alwaysVisible` (regular width, SR-56): at the top of the sidebar, never hidden above
     /// the first row until pulled down. Compact iPhone keeps the system placement.
     @ViewBuilder
-    func listSearch(text: Binding<String>, isEnabled: Bool, alwaysVisible: Bool) -> some View {
+    func listSearch(text: Binding<String>, isPresented: Binding<Bool>, isEnabled: Bool,
+                    alwaysVisible: Bool) -> some View {
         if isEnabled {
-            searchable(text: text,
+            searchable(text: text, isPresented: isPresented,
                        placement: alwaysVisible ? .navigationBarDrawer(displayMode: .always) : .automatic,
                        prompt: Text("Search Lists and Items", comment: "Home search field prompt (spec 16 SR-19)."))
         } else {

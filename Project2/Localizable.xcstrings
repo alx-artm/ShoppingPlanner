@@ -45,6 +45,17 @@
         }
       }
     },
+    "Find" : {
+      "comment" : "iPad keyboard command (⌘F): opens the search field of the open list, or Home's search (spec 16 SR-59).",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Найти"
+          }
+        }
+      }
+    },
     "Groups" : {
       "comment" : "Home search results: header of the section with matching groups.",
       "localizations" : {
@@ -100,6 +111,17 @@
         }
       }
     },
+    "Search" : {
+      "comment" : "List screen: toolbar button that opens the search field of this list (spec 16 S-2).",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск"
+          }
+        }
+      }
+    },
     "Search Lists and Items" : {
       "comment" : "Home search field prompt (spec 16 SR-19).",
       "localizations" : {
@@ -107,6 +129,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Поиск по спискам и товарам"
+          }
+        }
+      }
+    },
+    "Search This List" : {
+      "comment" : "List screen: prompt of the search field that filters this list (spec 16 S-2, SR-58).",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск в этом списке"
           }
         }
       }
