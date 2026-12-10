@@ -60,6 +60,7 @@
 		5FBAC0DE2F2500010000000A /* ItemLinkDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FBAC0DE2F25000100000009 /* ItemLinkDisplay.swift */; };
 		5F16C0DE3000000300000002 /* RevealTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F16C0DE3000000300000001 /* RevealTarget.swift */; };
 		5F16C0DE3000000400000002 /* ListFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F16C0DE3000000400000001 /* ListFilter.swift */; };
+		5F17C0DE3000000100000002 /* BulkCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F17C0DE3000000100000001 /* BulkCheck.swift */; };
 		5F16C0DE3000000200000002 /* SearchResultText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F16C0DE3000000200000001 /* SearchResultText.swift */; };
 		5F16C0DE3000000100000006 /* SearchResults.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F16C0DE3000000100000005 /* SearchResults.swift */; };
 		5F16C0DE3000000100000004 /* SearchIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F16C0DE3000000100000003 /* SearchIndex.swift */; };
@@ -133,6 +134,7 @@
 		5FE7B3B62C3EF8652AC32F30 /* MoneyFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB2C0DE2EC5000100000001 /* MoneyFormat.swift */; };
 		5FE7B6D4AD37C18E407B7B6A /* ItemDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB5C0DE2EF5000100000005 /* ItemDraft.swift */; };
 		5FE7C8C549C76EB836C83E31 /* PlannerOrdering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB1C0DE2EB5000100000006 /* PlannerOrdering.swift */; };
+		5F17C0DE3000000100000003 /* BulkCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F17C0DE3000000100000001 /* BulkCheck.swift */; };
 		5FE7C9CD94DB2B8446490936 /* SharePayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE7DB7380FBA2CC306B93FD /* SharePayload.swift */; };
 		5FE7D6FE68F19237C76D2F1A /* ListDetailText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB5C0DE2EF5000100000007 /* ListDetailText.swift */; };
 		5FE7DFA55854568262404E21 /* LinkMetadataFetching.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FBAC0DE2F25000100000005 /* LinkMetadataFetching.swift */; };
@@ -251,6 +253,7 @@
 		5FBAC0DE2F25000100000007 /* LinkPreviewService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkPreviewService.swift; sourceTree = "<group>"; };
 		5FBAC0DE2F25000100000009 /* ItemLinkDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemLinkDisplay.swift; sourceTree = "<group>"; };
 		5F16C0DE3000000400000001 /* ListFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListFilter.swift; sourceTree = "<group>"; };
+		5F17C0DE3000000100000001 /* BulkCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulkCheck.swift; sourceTree = "<group>"; };
 		5F16C0DE3000000300000001 /* RevealTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevealTarget.swift; sourceTree = "<group>"; };
 		5F16C0DE3000000200000001 /* SearchResultText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchResultText.swift; sourceTree = "<group>"; };
 		5F16C0DE3000000500000001 /* ItemCheckbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemCheckbox.swift; sourceTree = "<group>"; };
@@ -460,6 +463,7 @@
 				5FC46C0DE2F0000100000001 /* GroupRhythm.swift */,
 				5FBAC0DE2F25000100000009 /* ItemLinkDisplay.swift */,
 				5F16C0DE3000000400000001 /* ListFilter.swift */,
+				5F17C0DE3000000100000001 /* BulkCheck.swift */,
 				5F16C0DE3000000300000001 /* RevealTarget.swift */,
 				5F16C0DE3000000200000001 /* SearchResultText.swift */,
 				5F16C0DE3000000500000003 /* SearchCheckOff.swift */,
@@ -802,6 +806,7 @@
 				5FBAC0DE2F2500010000000C /* LinkOpener.swift in Sources */,
 				5FBAC0DE2F2500010000000A /* ItemLinkDisplay.swift in Sources */,
 				5F16C0DE3000000400000002 /* ListFilter.swift in Sources */,
+				5F17C0DE3000000100000002 /* BulkCheck.swift in Sources */,
 				5F16C0DE3000000300000002 /* RevealTarget.swift in Sources */,
 				5F16C0DE3000000200000002 /* SearchResultText.swift in Sources */,
 				5F16C0DE3000000500000004 /* SearchCheckOff.swift in Sources */,
@@ -850,6 +855,7 @@
 				5FE7E67489EDA1CE4806A40B /* ItemModel.swift in Sources */,
 				5FE770D3918F3AEAE7736184 /* FavoriteColor.swift in Sources */,
 				5FE7C8C549C76EB836C83E31 /* PlannerOrdering.swift in Sources */,
+				5F17C0DE3000000100000003 /* BulkCheck.swift in Sources */,
 				5FE72368854D1DAA81D67D7C /* BudgetCalculator.swift in Sources */,
 				5FE79C605579614783F9C067 /* NewItemTarget.swift in Sources */,
 				5FE7B6D4AD37C18E407B7B6A /* ItemDraft.swift in Sources */,

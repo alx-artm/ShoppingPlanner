@@ -65,6 +65,12 @@ protocol PlannerStoring: AnyObject {
     func deleteItem(_ item: ItemModel)
     @discardableResult func restoreItem(_ snapshot: ItemSnapshot, in list: ListModel) -> ItemModel?
 
+    // Bulk check-off (spec 17)
+    @discardableResult func markAllBought(in group: GroupModel) -> BulkCheckChange
+    @discardableResult func uncheckAll(in group: GroupModel) -> BulkCheckChange
+    @discardableResult func uncheckAll(in list: ListModel) -> BulkCheckChange
+    func undo(_ change: BulkCheckChange)
+
     // Link preview cache (spec 06)
     func applyLinkPreview(_ preview: LinkPreview, to item: ItemModel)
     func clearLinkPreview(of item: ItemModel)
@@ -586,6 +592,78 @@ final class PlannerStore: PlannerStoring {
         item.group = group
         save()
         return item
+    }
+
+    // MARK: - Bulk check-off (spec 17)
+    //
+    // BC-21: these never report a review moment (spec 16 D-12). A bulk check may be a cleanup,
+    // not a success, and its Undo toast is on screen. So they set the fields themselves and
+    // must not go through `toggleComplete`, where a single check reports the moment.
+
+    /// Marks every not-bought item of the group bought, with one shared `completedAt`; items
+    /// bought before keep theirs (BC-01, BC-02). One save (BC-09).
+    @discardableResult
+    func markAllBought(in group: GroupModel) -> BulkCheckChange {
+        applyBulkCheck(.markedBought, to: group.items ?? [])
+    }
+
+    /// Unchecks every bought item of the group (BC-04).
+    @discardableResult
+    func uncheckAll(in group: GroupModel) -> BulkCheckChange {
+        applyBulkCheck(.unchecked, to: group.items ?? [])
+    }
+
+    /// Unchecks every bought item of every group of the list (BC-03). The items keep their
+    /// `sortIndex`, so they return to their planned places (BC-06).
+    @discardableResult
+    func uncheckAll(in list: ListModel) -> BulkCheckChange {
+        applyBulkCheck(.unchecked, to: list.allItems)
+    }
+
+    /// The toast's Undo (BC-08): the exact previous `isComplete` / `completedAt` of every changed
+    /// item that still exists; a deleted one is skipped. One save. BC-21: no review moment.
+    func undo(_ change: BulkCheckChange) {
+        guard !change.isEmpty else { return }
+        let ids = Array(change.previous.keys)
+        let descriptor = FetchDescriptor<ItemModel>(predicate: #Predicate { ids.contains($0.uuid) })
+        let items: [ItemModel]
+        do {
+            items = try context.fetch(descriptor)
+        } catch {
+            Self.logger.error("Fetching items failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        for item in items {
+            guard let previous = change.previous[item.uuid] else { continue }
+            item.isComplete = previous.isComplete
+            item.completedAt = previous.completedAt
+        }
+        save()
+    }
+
+    /// Changes only the items that need it (BC-07): an operation that changes nothing returns
+    /// an empty change and doesn't save. A failed save puts the batch back and leaves the
+    /// error message, as `toggleComplete` does (BC-09, DM-17).
+    private func applyBulkCheck(_ kind: BulkCheckChange.Kind, to items: [ItemModel]) -> BulkCheckChange {
+        let checking = kind == .markedBought
+        let targets = items.filter { $0.isComplete != checking }
+        guard !targets.isEmpty else { return BulkCheckChange(kind: kind, previous: [:]) }
+        let stamp = checking ? now() : nil
+        var previous: [UUID: BulkCheckChange.Previous] = [:]
+        for item in targets {
+            previous[item.uuid] = .init(isComplete: item.isComplete, completedAt: item.completedAt)
+            item.isComplete = checking
+            item.completedAt = stamp
+        }
+        guard save() else {
+            for item in targets {
+                guard let old = previous[item.uuid] else { continue }
+                item.isComplete = old.isComplete
+                item.completedAt = old.completedAt
+            }
+            return BulkCheckChange(kind: kind, previous: [:])
+        }
+        return BulkCheckChange(kind: kind, previous: previous)
     }
 
     // MARK: - Link preview cache (spec 06 A.1 p.4)
