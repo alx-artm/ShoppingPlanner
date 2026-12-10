@@ -57,6 +57,8 @@ struct HomeView: View {
     @State private var searchCache = SearchIndexCache()
     /// The search result tapped last, marked while its list is open next to the sidebar (SR-26).
     @State private var selectedResult: RevealTarget?
+    /// The search field is open; ⌘F opens it when no list is open (SR-59).
+    @State private var isSearchPresented = false
     @State private var editMode: EditMode = .inactive
     @State private var sheet: HomeSheet?
     @State private var listToDelete: ListModel?
@@ -96,7 +98,14 @@ struct HomeView: View {
         .navigationTitle("Lists")
         // M7.5: nothing to search before the first list (HM-14 empty state).
         // SR-56: on regular width the field stays at the top of the sidebar.
-        .listSearch(text: $query, isEnabled: !lists.isEmpty, alwaysVisible: showsListSelection)
+        .listSearch(text: $query, isPresented: $isSearchPresented, isEnabled: !lists.isEmpty,
+                    alwaysVisible: showsListSelection)
+        // SR-59: ⌘F opens this search when no list is open (the open list takes it then).
+        .onChange(of: navigation.findRequests) {
+            if navigation.selectedListID == nil, navigation.sidebarPath.isEmpty, !lists.isEmpty {
+                isSearchPresented = true
+            }
+        }
         // SR-50: results follow the field 150 ms after the last key; clearing is immediate.
         .task(id: query) {
             if !SearchMatcher.words(of: query).isEmpty {
@@ -205,7 +214,8 @@ struct HomeView: View {
     }
 
     /// The query is not blank: no reordering in the results (SR-17).
-    /// SR-80: a review prompt waits while this is `true` (`ReviewPrompter.isDeferred`).
+    /// SR-80: a review prompt waits while this is `true` (`ReviewPrompter.isDeferred`): one
+    /// earned by a tick in the results waits until Cancel or a cleared field, or Home goes away.
     private var isSearching: Bool {
         !SearchMatcher.words(of: query).isEmpty
     }
@@ -294,22 +304,49 @@ struct HomeView: View {
     }
 
     /// SR-12, SR-22, D-1: opens the item's list on the highlighted row, not the item card.
+    /// S-3 (SR-70): an active list's item has the list's checkbox in front; a tap on it ticks
+    /// the item and nothing else. An archived list's item has none (SR-78, D-13 = C).
     private func itemResult(_ hit: SearchResults.ItemHit, position: SectionRowPosition) -> some View {
         let target = RevealTarget.item(hit.id)
-        return Button {
-            show(target, inList: hit.list.id)
-        } label: {
-            resultLabel { ItemResultRow(hit: hit, query: searchedQuery) }
+        let canToggle = SearchCheckOff.canToggle(hit)
+        let toggleName = ItemCheckText.toggleActionName(isComplete: hit.item.isComplete, locale: locale)
+        // The checkbox and the row are two borderless buttons, as in the list row: a `List` row
+        // with a default-style button runs every button in it on any tap.
+        return HStack(alignment: .firstTextBaseline, spacing: ListRowGrid.spacing) {
+            if canToggle {
+                ItemCheckbox(name: hit.item.name, isComplete: hit.item.isComplete) { toggleBought(hit) }
+                    .tint(hit.list.color.ink)
+                    .accessibilityIdentifier("search.item.checkbox.\(hit.id.uuidString)")
+            }
+            Button {
+                show(target, inList: hit.list.id)
+            } label: {
+                resultLabel { ItemResultRow(hit: hit, query: searchedQuery) }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.primary)
+            .accessibilityAddTraits(isSelectedResult(target, list: hit.list) ? .isSelected : [])
+            .accessibilityLabel(Text(verbatim: SearchResultText.itemAccessibilityLabel(hit, locale: locale)))
+            // "Bought" / "Must-have" as on the list row (LD-07e, MH-14).
+            .accessibilityValue(Text(verbatim: ItemRowText.accessibilityValue(
+                isComplete: hit.item.isComplete, isMustHave: hit.item.isMustHave, locale: locale)))
+            // SR-76: tick from the row without moving to the checkbox.
+            .accessibilityActions {
+                if canToggle {
+                    Button(toggleName) { toggleBought(hit) }
+                }
+            }
+            .accessibilityIdentifier("search.item.\(hit.id.uuidString)")
         }
-        .foregroundStyle(.primary)
         .listRowBackground(selectedResultBackground(target, list: hit.list, position: position))
-        .accessibilityAddTraits(isSelectedResult(target, list: hit.list) ? .isSelected : [])
-        .accessibilityLabel(Text(verbatim: SearchResultText.itemAccessibilityLabel(hit, locale: locale)))
-        // "Bought" / "Must-have" as on the list row (LD-07e, MH-14).
-        .accessibilityValue(Text(verbatim: ItemRowText.accessibilityValue(
-            isComplete: hit.item.isComplete, isMustHave: hit.item.isMustHave, locale: locale)))
-        .accessibilityIdentifier("search.item.\(hit.id.uuidString)")
         .contextMenu {
+            // SR-79: the checkbox's action, first.
+            if canToggle {
+                Button(toggleName, systemImage: ItemCheckText.toggleActionSymbol(isComplete: hit.item.isComplete)) {
+                    toggleBought(hit)
+                }
+                .accessibilityIdentifier("search.menu.toggleBought")
+            }
             showInListButton(target, list: hit.list)
             // SR-18, D-1 A+: the card, when the user wants to edit right away.
             Button("Edit Item…", systemImage: "pencil") {
@@ -322,6 +359,12 @@ struct HomeView: View {
                     .accessibilityIdentifier("search.menu.openLink")
             }
         }
+    }
+
+    /// S-3: ticks a result's item as in the list (SR-71). The row keeps its place (SR-73,
+    /// `SearchIndexCache`); the query and the keyboard stay (SR-74; D-14 = A, no auto-clear).
+    private func toggleBought(_ hit: SearchResults.ItemHit) {
+        SearchCheckOff.toggle(hit, using: store)
     }
 
     /// A result row with the chevron of a row that opens something.
@@ -376,20 +419,12 @@ struct HomeView: View {
         dynamicTypeSize.isAccessibilitySize || editMode.isEditing
     }
 
-    /// Exactly 2 columns on every width (HM-02, AD-06). `Grid` gives both tiles of
-    /// a row the row's height, so tiles of one row are equal (HM-28).
+    /// Exactly 2 columns on every width (HM-02, AD-06), tiles of one row equal (HM-28).
+    /// Not a `Grid`: it measured itself shorter than it drew, and the cell cut the tiles (BUG-42).
     private func pinnedGrid(_ pinned: [ListModel]) -> some View {
-        Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-            ForEach(TileRow.rows(of: pinned)) { pair in
-                GridRow {
-                    tile(pair.first, isFirst: pair.first.uuid == pinned.first?.uuid)
-                    if let second = pair.second {
-                        tile(second, isFirst: false)
-                    } else {
-                        // Keeps a single tile at half the width.
-                        Color.clear.gridCellUnsizedAxes(.vertical)
-                    }
-                }
+        PinnedTileGrid(spacing: 12) {
+            ForEach(pinned) { list in
+                tile(list, isFirst: list.uuid == pinned.first?.uuid)
             }
         }
     }
@@ -719,20 +754,6 @@ struct UnpinTileTip: Tip {
     }
 }
 
-/// One row of the 2-column tile grid: `[a, b, c]` → `(a, b), (c, nil)`.
-private struct TileRow: Identifiable {
-    let first: ListModel
-    let second: ListModel?
-
-    var id: UUID { first.uuid }
-
-    static func rows(of lists: [ListModel]) -> [TileRow] {
-        stride(from: 0, to: lists.count, by: 2).map { index in
-            TileRow(first: lists[index], second: index + 1 < lists.count ? lists[index + 1] : nil)
-        }
-    }
-}
-
 /// A pinned tile's button style: the label as is (like `.plain`), plus `prepare()` of the menu's
 /// haptic when a press begins (HM-53), so the impact at the menu's opening is on time and full
 /// strength. The press comes from the `Menu`'s own button (`isPressed`, which arrives ~0.2 s
@@ -787,16 +808,14 @@ private struct SelectedListRowBackground: View {
     let ink: Color
     let position: SectionRowPosition
 
-    /// From the cell's edge to the middle of the 2 pt line.
-    private static let inset: CGFloat = 3
-
     var body: some View {
         shape(radius: Radius.card)
             .fill(Color(.secondarySystemGroupedBackground))
             .overlay {
-                shape(radius: Radius.card - Self.inset)
-                    .stroke(ink, lineWidth: 2)
-                    .padding(Self.inset)
+                // The same line as on a selected tile (BUG-42).
+                shape(radius: SelectionOutline.cornerRadius(inCard: Radius.card))
+                    .stroke(ink, lineWidth: SelectionOutline.lineWidth)
+                    .padding(SelectionOutline.inset)
             }
     }
 
@@ -815,9 +834,10 @@ private extension View {
     /// `alwaysVisible` (regular width, SR-56): at the top of the sidebar, never hidden above
     /// the first row until pulled down. Compact iPhone keeps the system placement.
     @ViewBuilder
-    func listSearch(text: Binding<String>, isEnabled: Bool, alwaysVisible: Bool) -> some View {
+    func listSearch(text: Binding<String>, isPresented: Binding<Bool>, isEnabled: Bool,
+                    alwaysVisible: Bool) -> some View {
         if isEnabled {
-            searchable(text: text,
+            searchable(text: text, isPresented: isPresented,
                        placement: alwaysVisible ? .navigationBarDrawer(displayMode: .always) : .automatic,
                        prompt: Text("Search Lists and Items", comment: "Home search field prompt (spec 16 SR-19)."))
         } else {

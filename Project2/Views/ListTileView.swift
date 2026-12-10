@@ -65,9 +65,12 @@ struct ListTileView: View {
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: Radius.card))
         .overlay {
             if isSelected {
-                RoundedRectangle(cornerRadius: Radius.card)
-                    // The open list's own color (M7.5), as on its screen.
-                    .strokeBorder(list.color.ink, lineWidth: 2)
+                // The open list's own color (M7.5), as on its screen. Inset and concentric with
+                // the tile's corners, like the selected "All Lists" row (BUG-34, BUG-42).
+                RoundedRectangle(cornerRadius: SelectionOutline.cornerRadius(inCard: Radius.card),
+                                 style: .continuous)
+                    .stroke(list.color.ink, lineWidth: SelectionOutline.lineWidth)
+                    .padding(SelectionOutline.inset)
             }
         }
         .contentShape(.rect(cornerRadius: Radius.card))
@@ -94,6 +97,89 @@ struct ListTileView: View {
     }
 }
 
+// MARK: - Pinned tile grid
+
+// BUG-42: Home used a `Grid` for the tiles. With 3 tiles (a two-line name next to a one-line
+// one) the `Grid` measured itself 10 pt shorter than it then placed the tiles (iPad sidebar,
+// iOS 26.5: a 296 pt List cell, tiles from y -5 to 301). The cell clips to its bounds, so the
+// top of the first row and the bottom of the last were cut, and with them the selected tile's
+// outline. `PinnedTileGrid` measures and places with one function, `TileGridGeometry`, so the
+// size it reports is the size it fills.
+
+/// Where Home's pinned tiles go: 2 equal columns on every width (HM-02, AD-06), the tiles
+/// of one row as tall as the row's tallest (HM-28), a single last tile at half the width.
+struct TileGridGeometry: Equatable {
+    static let columns = 2
+
+    /// Each tile's frame, in the order of the tiles.
+    let frames: [CGRect]
+    /// The whole grid.
+    let size: CGSize
+
+    /// The width of one column: half of `width` minus the space between the columns.
+    static func columnWidth(width: CGFloat, spacing: CGFloat) -> CGFloat {
+        max(0, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
+    }
+
+    /// `tileHeights`: each tile's own height at `columnWidth(width:spacing:)`.
+    init(width: CGFloat, spacing: CGFloat, tileHeights: [CGFloat]) {
+        let columnWidth = Self.columnWidth(width: width, spacing: spacing)
+        var frames: [CGRect] = []
+        var y: CGFloat = 0
+        for rowStart in stride(from: 0, to: tileHeights.count, by: Self.columns) {
+            let row = tileHeights[rowStart..<min(rowStart + Self.columns, tileHeights.count)]
+            let rowHeight = row.max() ?? 0
+            for column in 0..<row.count {
+                let x = CGFloat(column) * (columnWidth + spacing)
+                frames.append(CGRect(x: x, y: y, width: columnWidth, height: rowHeight))
+            }
+            y += rowHeight + spacing
+        }
+        self.frames = frames
+        // No space after the last row.
+        size = CGSize(width: max(0, width), height: frames.isEmpty ? 0 : y - spacing)
+    }
+}
+
+/// Home's pinned tiles in 2 columns (HM-02, HM-28), laid out by `TileGridGeometry` (BUG-42).
+struct PinnedTileGrid: Layout {
+    var spacing: CGFloat = 12
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = width(for: proposal, subviews: subviews)
+        return TileGridGeometry(width: width, spacing: spacing,
+                                tileHeights: tileHeights(width: width, subviews: subviews)).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let heights = tileHeights(width: bounds.width, subviews: subviews)
+        let grid = TileGridGeometry(width: bounds.width, spacing: spacing, tileHeights: heights)
+        for (index, subview) in subviews.enumerated() {
+            let frame = grid.frames[index]
+            // A shorter tile is stretched to the row's height, so tiles of one row are equal
+            // (HM-28). The row's tallest tile keeps its ideal layout: offered exactly its ideal
+            // height, its stack shrank the scalable "to buy" amount.
+            let height = frame.height > heights[index] ? frame.height : nil
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                          proposal: ProposedViewSize(width: frame.width, height: height))
+        }
+    }
+
+    /// Each tile's ideal height at the column width.
+    private func tileHeights(width: CGFloat, subviews: Subviews) -> [CGFloat] {
+        let column = ProposedViewSize(width: TileGridGeometry.columnWidth(width: width, spacing: spacing),
+                                      height: nil)
+        return subviews.map { $0.sizeThatFits(column).height }
+    }
+
+    /// The proposed width; without one, two columns of the widest tile's ideal width.
+    private func width(for proposal: ProposedViewSize, subviews: Subviews) -> CGFloat {
+        if let width = proposal.width, width.isFinite { return width }
+        let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        return widest * CGFloat(TileGridGeometry.columns) + spacing * CGFloat(TileGridGeometry.columns - 1)
+    }
+}
+
 /// The budget part of the status: secondary, or red with ⚠ when the plan is over budget (HM-22).
 struct BudgetText: View {
     enum Form { case short, full }
@@ -117,14 +203,10 @@ struct BudgetText: View {
 }
 
 #Preview {
-    Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-        GridRow {
-            ListTileView(list: SampleData.shared.alexList, isSelected: true)
-            ListTileView(list: SampleData.shared.victoriaList)
-        }
-        GridRow {
-            ListTileView(list: SampleData.shared.evaList)
-        }
+    PinnedTileGrid {
+        ListTileView(list: SampleData.shared.alexList, isSelected: true)
+        ListTileView(list: SampleData.shared.victoriaList)
+        ListTileView(list: SampleData.shared.evaList)
     }
     .padding()
     .background(Color(.systemGroupedBackground))

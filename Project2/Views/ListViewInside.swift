@@ -13,6 +13,11 @@
 //  the field saves a non-empty draft and drops an empty one. The draft lives
 //  here, so nothing is inserted before a commit.
 //
+//  Search This List (spec 16 S-2, SR-30…SR-40): 🔍 in the top toolbar (or ⌘F) filters the
+//  list to the matching items and the groups whose name matches (`ListFilter`). While it
+//  filters, the adding rows and the summary bar are hidden; Cancel brings the list back
+//  where it was.
+//
 
 import SwiftData
 import SwiftUI
@@ -62,6 +67,8 @@ struct ListViewInside: View {
 
     /// The last swipe-deleted item, while its "Undo" toast is on screen (LD-09).
     @State private var deletedItem: DeletedItem?
+    /// The last bulk check-off, while its "Undo" toast is on screen (spec 17 BC-14).
+    @State private var bulkCheck: BulkCheckChange?
 
     /// An item picked in the purchase bar or a search result, to scroll to once its row is in
     /// the list (LD-27, SR-22).
@@ -73,6 +80,40 @@ struct ListViewInside: View {
     @AccessibilityFocusState private var revealFocus: RevealTarget?
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
+    /// S-2: the text in the list's search field. Per screen, so leaving the list clears it (SR-37).
+    @State private var searchQuery = ""
+    /// `searchQuery` once typing paused (SR-50, as on Home): what the list is filtered by.
+    @State private var filterQuery = ""
+    /// The search field is open (🔍 or ⌘F).
+    @State private var isSearchPresented = false
+    /// The field is attached to the screen: from just before it opens until just after it
+    /// closed (see `openSearch`).
+    @State private var isSearchAttached = false
+    /// The search field has the keyboard.
+    @FocusState private var isSearchFocused: Bool
+    /// The rows on screen, to come back to the same place after the search (SR-36). Not
+    /// observed: rows scrolling in and out must not redraw the screen.
+    @State private var visibleRows = VisibleRows()
+    /// SR-36: the topmost row on screen when filtering began.
+    @State private var searchReturnPoint: RevealTarget?
+    /// SR-36: an item opened while filtering stays on screen after the search instead.
+    @State private var itemOpenedWhileFiltering: UUID?
+
+    /// The query is not blank: the list shows only what matches (SR-30).
+    private var isFiltering: Bool { !SearchMatcher.words(of: filterQuery).isEmpty }
+
+    /// The filter for the current query, `nil` when not filtering.
+    private var filter: ListFilter? {
+        guard isFiltering else { return nil }
+        return ListFilter(groups: SearchIndex.source(of: list).groups, query: filterQuery)
+    }
+
+    /// 🔍 in the toolbar (SR-38, SR-39): not in an empty list, not while inline add has the
+    /// keyboard row (its accessory bar is in use), not while reordering.
+    private var showsSearchButton: Bool {
+        !(list.groups ?? []).isEmpty && inline == nil && !isReorderingItems
+    }
+
     /// Accessibility text sizes: the summary bar is one line until tapped (LD-33).
     @State private var showsFullSummary = false
     private var isSummaryCompact: Bool {
@@ -83,7 +124,9 @@ struct ListViewInside: View {
     /// mid-list over the rows; the row being typed sits right above the accessory bar instead.
     /// Keyed to the open inline row, not to the focus, so the bar doesn't flash while the
     /// keyboard moves between the name, price and link fields.
-    private var showsSummaryBar: Bool { inline == nil }
+    /// SR-34: hidden while the search filters, and while its field has the keyboard (the bar
+    /// would float mid-list over the rows, as with inline add).
+    private var showsSummaryBar: Bool { inline == nil && !isSearchFocused && !isFiltering }
 
     private var showsCompleted: Bool {
         uiState.showsCompleted(list.uuid)
@@ -91,14 +134,20 @@ struct ListViewInside: View {
 
     var body: some View {
         let groups = list.sortedGroups
+        let filter = filter
+        // SR-31: while filtering, only the groups with a match.
+        let shownGroups = filter.map { filter in groups.filter { filter.itemIDs(in: $0.uuid) != nil } } ?? groups
 
         ScrollViewReader { proxy in
         List {
-            ForEach(groups) { group in
-                section(for: group, followsExpandedGroup: GroupRhythm.followsExpandedGroup(
-                    group, in: groups, isExpanded: { uiState.isExpanded($0.uuid) }))
+            ForEach(shownGroups) { group in
+                section(for: group, filter: filter, followsExpandedGroup: GroupRhythm.followsExpandedGroup(
+                    group, in: shownGroups, isExpanded: {
+                        ListFilter.showsExpanded(stored: uiState.isExpanded($0.uuid), isFiltering: filter != nil)
+                    }))
             }
-            if !groups.isEmpty {
+            // SR-34: no "Add Group" while filtering.
+            if !groups.isEmpty, filter == nil {
                 Button {
                     startNewGroup()
                 } label: {
@@ -151,12 +200,87 @@ struct ListViewInside: View {
                 itemToReveal = nil
             }
         }
+        .onChange(of: isFiltering) { _, isFiltering in
+            if isFiltering {
+                // SR-36: remember where the full list was.
+                searchReturnPoint = ListFilter.topmostVisible(
+                    in: groups.map { group in (group.uuid, group.sortedItems.map(\.uuid)) },
+                    visible: visibleRows.targets)
+                itemOpenedWhileFiltering = nil
+            } else {
+                returnFromSearch(groups: groups, proxy: proxy)
+            }
+        }
         }
         .overlay {
-            if groups.isEmpty { emptyState }
+            if groups.isEmpty {
+                emptyState
+            } else if let filter, filter.isEmpty {
+                // SR-36: nothing matches.
+                ContentUnavailableView.search(text: filterQuery)
+            }
         }
         // AR-16, AR-22: an archived list stays editable; the banner says so and offers Restore.
         .archivedBanner(for: list, onRestore: restoreList)
+        // S-2: "Search This List" (D-6 A): our own 🔍 before ⋯ in the top toolbar, not the
+        // system's search button. iOS 26 always puts a `.searchable` of an iPhone screen into the
+        // bottom toolbar (a top `DefaultToolbarItem(kind: .search)` is ignored there), and the
+        // bottom belongs to the summary bar. So the field is attached only while it is open, by
+        // a view of its own: the List keeps its identity (and its scroll position) when the field
+        // comes and goes. Where the open field sits is the system's choice (on iPhone, above
+        // the keyboard). Attaching and presenting in the same update, or detaching during the
+        // presentation, trips a UIKit assertion (UISearchController, checked on iOS 26.5), so
+        // each step waits for the other (`openSearch`, `.onChange(of: isSearchPresented)`).
+        .background {
+            if isSearchAttached {
+                Color.clear
+                    .searchable(text: $searchQuery, isPresented: $isSearchPresented,
+                                placement: .navigationBarDrawer(displayMode: .always),
+                                prompt: Text("Search This List", comment: "List screen: prompt of the search field that filters this list (spec 16 S-2, SR-58)."))
+                    .searchFocused($isSearchFocused)
+            }
+        }
+        // An empty field that lost the keyboard closes. iPad shows no Cancel next to the field,
+        // so this is how it goes away there; on iPhone, scrolling the list away does the same.
+        .onChange(of: isSearchFocused) { _, isFocused in
+            guard !isFocused else { return }
+            // Focus can pass through "none" while the field is presented; only a focus that
+            // stays away means the user left the field.
+            Task { @MainActor in
+                try? await Task.sleep(for: SearchTiming.settle)
+                if !isSearchFocused, isSearchPresented, SearchMatcher.words(of: searchQuery).isEmpty {
+                    isSearchPresented = false
+                }
+            }
+        }
+        // SR-50: filter 150 ms after the last key, as Home does; clearing is immediate.
+        .task(id: searchQuery) {
+            if !SearchMatcher.words(of: searchQuery).isEmpty {
+                try? await Task.sleep(for: SearchResults.typingPause)
+                guard !Task.isCancelled else { return }
+            }
+            filterQuery = searchQuery
+        }
+        // ⌘F (SR-59): opens this list's search while the toolbar offers it.
+        .onChange(of: navigation.findRequests) {
+            if showsSearchButton, acceptsShortcuts { openSearch() }
+        }
+        .onChange(of: isSearchPresented) { _, isPresented in
+            if isPresented {
+                // SR-38: opening the search saves and closes an open inline row, as Done does.
+                if inline != nil { finishInline() }
+            } else {
+                // Closed (Cancel, a reveal, inline add): the whole list again (SR-36). The
+                // field goes away with its text, so no filter may outlive it.
+                searchQuery = ""
+                filterQuery = ""
+                // Detached once the dismissal has run, unless it opened again meanwhile.
+                Task { @MainActor in
+                    try? await Task.sleep(for: SearchTiming.settle)
+                    if !isSearchPresented { isSearchAttached = false }
+                }
+            }
+        }
         // LD-34: a bar, not an inset: the list gets the system scroll edge effect under it,
         // so rows passing behind the summary bar fade out instead of showing through.
         .safeAreaBar(edge: .bottom) { bottomBar }
@@ -177,6 +301,19 @@ struct ListViewInside: View {
             guard deletedItem != nil else { return }
             try? await Task.sleep(for: DeletedItem.duration)
             if !Task.isCancelled { deletedItem = nil }
+        }
+        .task(id: bulkCheck?.id) {
+            guard bulkCheck != nil else { return }
+            try? await Task.sleep(for: UndoToast.duration)
+            if !Task.isCancelled { bulkCheck = nil }
+        }
+        // BC-17: one haptic per bulk action, not one per item; nothing for its Undo.
+        .sensoryFeedback(trigger: bulkCheck?.id) { _, _ in
+            switch bulkCheck?.kind {
+            case .markedBought: .success
+            case .unchecked: .selection
+            case nil: nil
+            }
         }
         .task(id: highlight) {
             guard let highlight else { return }
@@ -199,6 +336,9 @@ struct ListViewInside: View {
                     .accessibilityIdentifier("listDetail.reorderDoneButton")
                 }
             } else {
+                if showsSearchButton, !isSearchPresented {
+                    ToolbarItem(placement: .topBarTrailing) { searchButton }
+                }
                 ToolbarItem(placement: .topBarTrailing) { listMenu }
             }
             ToolbarItemGroup(placement: .keyboard) {
@@ -233,7 +373,7 @@ struct ListViewInside: View {
         // raw color; status colors (red, orange ★, green) are set explicitly and stay.
         .tint(list.color.ink)
         // ⌘N / ⇧⌘N on iPad (AD-12); off while a sheet, an alert or Reorder Items is up.
-        .focusedSceneValue(\.listShortcutActions, acceptsShortcuts
+        .focusedSceneValue(\.listShortcutActions, acceptsAddShortcuts
                            ? ListShortcutActions(newItem: newItemFromShortcut, newGroup: startNewGroup)
                            : nil)
         // ⌘⌫ only while item details are open. Published here, not by the sheet: a value
@@ -303,6 +443,10 @@ struct ListViewInside: View {
                 UndoToast(deleted: deletedItem) { undoDelete(deletedItem) }
                     .transition(toastTransition)
             }
+            if let bulkCheck {
+                UndoToast(bulkCheck: bulkCheck) { undoBulkCheck(bulkCheck) }
+                    .transition(toastTransition)
+            }
             // Never scrolls away (LD-10); hidden during inline add (M7.5) and, until
             // tapped, one line at accessibility text sizes (LD-33).
             if showsSummaryBar {
@@ -313,6 +457,7 @@ struct ListViewInside: View {
         }
         .animation(reduceMotion ? nil : .snappy, value: showsSummaryBar)
         .animation(reduceMotion ? nil : .snappy, value: deletedItem)
+        .animation(reduceMotion ? nil : .snappy, value: bulkCheck)
         .animation(reduceMotion ? nil : .snappy, value: duplicateShownHere)
     }
 
@@ -335,14 +480,20 @@ struct ListViewInside: View {
 
     // MARK: - Sections
 
-    private func section(for group: GroupModel, followsExpandedGroup: Bool) -> some View {
-        let isExpanded = uiState.isExpanded(group.uuid)
+    private func section(for group: GroupModel, filter: ListFilter?, followsExpandedGroup: Bool) -> some View {
+        // SR-32: expanded while filtering; the stored state stays as it was.
+        let isExpanded = ListFilter.showsExpanded(stored: uiState.isExpanded(group.uuid), isFiltering: filter != nil)
         return Section(isExpanded: Binding(
             get: { isExpanded },
-            set: { uiState.setExpanded($0, for: group.uuid) }
+            set: { if filter == nil { uiState.setExpanded($0, for: group.uuid) } }
         )) {
             let incomplete = group.incompleteItems
-            let visibleItems = showsCompleted ? group.sortedItems : incomplete
+            let visibleItems: [ItemModel] = if let shown = filter?.itemIDs(in: group.uuid) {
+                // SR-31, SR-33: the matching items, bought ones too, in list order.
+                group.sortedItems.filter { shown.contains($0.uuid) }
+            } else {
+                showsCompleted ? group.sortedItems : incomplete
+            }
             ForEach(visibleItems) { item in
                 row(item)
                     // Bought items are ordered by when they were bought (DM-15).
@@ -358,7 +509,8 @@ struct ListViewInside: View {
                                 toOffset: min(destination, incomplete.count))
             } : nil)
 
-            if !showsCompleted {
+            // SR-34: no "N bought" and no "＋ New Item" rows while filtering.
+            if !showsCompleted, filter == nil {
                 let boughtCount = (group.items?.count ?? 0) - incomplete.count
                 if boughtCount > 0 {
                     // LD-07: hidden bought items stay discoverable.
@@ -384,7 +536,9 @@ struct ListViewInside: View {
                 }
             }
 
-            if inline?.groupID == group.uuid {
+            if filter != nil {
+                // Filtering: no adding row.
+            } else if inline?.groupID == group.uuid {
                 InlineItemRow(draft: $inlineDraft, focus: inlineFocus,
                               fieldFocus: $inlineFieldFocus,
                               extras: inline?.extras ?? InlineExtras(),
@@ -411,8 +565,16 @@ struct ListViewInside: View {
                 group: group,
                 onRename: { startRename(group) },
                 onAddItem: { startInline(in: group) },
-                onDelete: { requestDelete(group) }
+                onDelete: { requestDelete(group) },
+                isFiltering: filter != nil,
+                // BC-13: not while filtering or reordering.
+                bulkAction: BulkCheckMenu.groupAction(for: group, isFiltering: filter != nil,
+                                                      isReordering: isReorderingItems),
+                onBulkAction: { performBulkAction($0, on: group) }
             )
+            // SR-36: which headers are on screen.
+            .onAppear { visibleRows.targets.insert(.group(group.uuid)) }
+            .onDisappear { visibleRows.targets.remove(.group(group.uuid)) }
             // M7.5: a pinned header (plain list) had no background, so the row scrolling under
             // it showed through. The screen's own background, out to the cell's edges.
             // SR-24: VoiceOver lands here after a jump to this group from search.
@@ -458,10 +620,18 @@ struct ListViewInside: View {
     }
 
     private func row(_ item: ItemModel) -> some View {
-        ItemRowView(item: item) { sheet = .editItem(item, focusFirstEmpty: false) }
+        ItemRowView(item: item) {
+            // SR-36: an item opened while filtering stays on screen after the search.
+            if isFiltering { itemOpenedWhileFiltering = item.uuid }
+            sheet = .editItem(item, focusFirstEmpty: false)
+        }
             // A shown row with a link but no preview fetches it (LP-01b). Rows of a collapsed
             // group are never built, so they don't fetch.
-            .onAppear { linkPreviews.fetchIfNeeded(for: item) }
+            .onAppear {
+                linkPreviews.fetchIfNeeded(for: item)
+                visibleRows.targets.insert(.item(item.uuid))
+            }
+            .onDisappear { visibleRows.targets.remove(.item(item.uuid)) }
             // LD-09: Done / Undo on the leading edge, Delete (with an undo toast) on the trailing one.
             .swipeActions(edge: .leading) {
                 Button {
@@ -630,6 +800,8 @@ struct ListViewInside: View {
 
     /// "＋ New Item" → a text field with the keyboard. Another open draft is saved first.
     private func startInline(in group: GroupModel, createdGroup: Bool = false) {
+        // SR-38: inline add and search never run at the same time.
+        if isSearchPresented { endSearch() }
         if inline != nil { commitInline() }
         uiState.setExpanded(true, for: group.uuid)
         inlineDraft = ItemDraft(groupID: group.uuid)
@@ -691,12 +863,29 @@ struct ListViewInside: View {
 
     // MARK: - Toolbar menu
 
+    /// 🔍 before ⋯ (D-6 A, SR-39): opens "Search This List" with the keyboard.
+    private var searchButton: some View {
+        Button {
+            openSearch()
+        } label: {
+            Label {
+                Text("Search", comment: "List screen: toolbar button that opens the search field of this list (spec 16 S-2).")
+            } icon: {
+                Image(systemName: "magnifyingglass")
+            }
+        }
+        .accessibilityIdentifier("listDetail.searchButton")
+    }
+
     private var listMenu: some View {
         Menu {
             Button("List Info", systemImage: "info.circle") { sheet = .listInfo }
                 .accessibilityIdentifier("listDetail.menu.edit")
-            Button("Add Group", systemImage: "folder.badge.plus") { startNewGroup() }
-                .accessibilityIdentifier("listDetail.menu.addGroup")
+            // Not while filtering: the new group would not match (as ⇧⌘N, SR-34).
+            if !isFiltering {
+                Button("Add Group", systemImage: "folder.badge.plus") { startNewGroup() }
+                    .accessibilityIdentifier("listDetail.menu.addGroup")
+            }
 
             Divider()
             Button {
@@ -707,6 +896,15 @@ struct ListViewInside: View {
                     : Label("Show Completed", systemImage: "eye")
             }
             .accessibilityIdentifier("listDetail.menu.toggleCompleted")
+            // Spec 17 §6.2: only when something is bought (BC-12); not while filtering (BC-13).
+            // Reorder Items shows no ⋯ at all. Hide Completed stays as it is (BC-15).
+            if BulkCheckMenu.showsListUncheckAll(for: list, isFiltering: isFiltering,
+                                                 isReordering: isReorderingItems) {
+                Button(BulkCheckText.uncheckAll, systemImage: GroupBulkAction.uncheckAll.systemImage) {
+                    performBulkCheck { store.uncheckAll(in: list) }
+                }
+                .accessibilityIdentifier("listDetail.menu.uncheckAll")
+            }
 
             let groups = list.sortedGroups
             if !groups.isEmpty {
@@ -722,13 +920,14 @@ struct ListViewInside: View {
                 }
                 .accessibilityIdentifier("listDetail.menu.toggleExpanded")
             }
-            if groups.contains(where: { $0.incompleteItems.count > 1 }) {
+            // SR-34: no reordering while filtering.
+            if !isFiltering, groups.contains(where: { $0.incompleteItems.count > 1 }) {
                 Button("Reorder Items", systemImage: "line.3.horizontal") {
                     withAnimation { editMode = .active }
                 }
                 .accessibilityIdentifier("listDetail.menu.reorderItems")
             }
-            if groups.count > 1 {
+            if !isFiltering, groups.count > 1 {
                 Button("Reorder Groups", systemImage: "arrow.up.arrow.down") { sheet = .reorderGroups }
                     .accessibilityIdentifier("listDetail.menu.reorderGroups")
             }
@@ -804,7 +1003,32 @@ struct ListViewInside: View {
     private func delete(_ item: ItemModel) {
         let snapshot = ItemSnapshot(item)
         animated { store.deleteItem(item) }
+        // BC-16: one toast at a time; the newest replaces the other.
+        bulkCheck = nil
         deletedItem = DeletedItem(snapshot: snapshot)
+    }
+
+    private func performBulkAction(_ action: GroupBulkAction, on group: GroupModel) {
+        switch action {
+        case .markAllBought: performBulkCheck { store.markAllBought(in: group) }
+        case .uncheckAll: performBulkCheck { store.uncheckAll(in: group) }
+        }
+    }
+
+    /// Spec 17: no confirmation (BC-D6 A), an "Undo" toast instead, the same text said by
+    /// VoiceOver (BC-22). Rows move to their places animated, not with Reduce Motion (BC-15).
+    private func performBulkCheck(_ operation: () -> BulkCheckChange) {
+        var change: BulkCheckChange?
+        animated { change = operation() }
+        guard let change, !change.isEmpty else { return }
+        deletedItem = nil // BC-16: the newest toast replaces the other.
+        bulkCheck = change
+        AccessibilityNotification.Announcement(change.message).post()
+    }
+
+    private func undoBulkCheck(_ change: BulkCheckChange) {
+        animated { store.undo(change) }
+        bulkCheck = nil
     }
 
     private func undoDelete(_ deleted: DeletedItem) {
@@ -841,7 +1065,15 @@ struct ListViewInside: View {
                 RevealPlan.Group(id: group.uuid, isExpanded: uiState.isExpanded(group.uuid),
                                  items: (group.items ?? []).map { .init(id: $0.uuid, isComplete: $0.isComplete) })
             },
-            showsCompleted: showsCompleted, isCovered: isCovered) else { return }
+            showsCompleted: showsCompleted, isCovered: isCovered, filter: filter) else { return }
+
+        // SR-20: the list's own search would hide the target. The reveal scrolls, not the
+        // search's way back (SR-36).
+        if plan.clearsSearch {
+            searchReturnPoint = nil
+            itemOpenedWhileFiltering = nil
+            endSearch()
+        }
 
         // SR-27: an open inline row is saved first, as "＋ New Item" in another group does.
         if inline != nil { finishInline() }
@@ -885,6 +1117,62 @@ struct ListViewInside: View {
     private var acceptsShortcuts: Bool {
         sheet == nil && nameAlert == nil && groupToDelete == nil
             && !showsDeleteListConfirmation && !isReorderingItems
+    }
+
+    /// ⌘N / ⇧⌘N: not while the search is open (SR-34, SR-38).
+    private var acceptsAddShortcuts: Bool {
+        acceptsShortcuts && !isSearchPresented && !isFiltering
+    }
+
+    // MARK: - Search This List
+
+    /// 🔍 or ⌘F: attaches the field, then presents it in a later update (see the comment at
+    /// `.searchable`).
+    private func openSearch() {
+        guard !isSearchPresented else { return }
+        if isSearchAttached {
+            isSearchPresented = true
+            return
+        }
+        isSearchAttached = true
+        Task { @MainActor in
+            try? await Task.sleep(for: SearchTiming.attach)
+            if isSearchAttached { isSearchPresented = true }
+        }
+    }
+
+    /// Closes the search field and shows the whole list again (SR-36).
+    private func endSearch() {
+        searchQuery = ""
+        filterQuery = ""
+        isSearchPresented = false
+    }
+
+    /// SR-36: Cancel or a cleared field. The full list comes back where it was, or with the
+    /// item opened during the search on screen (no highlight). A later update: the rows are
+    /// back in the list only then.
+    private func returnFromSearch(groups: [GroupModel], proxy: ScrollViewProxy) {
+        let target: (id: PersistentIdentifier, anchor: UnitPoint)?
+        if let opened = itemOpenedWhileFiltering,
+           let item = list.allItems.first(where: { $0.uuid == opened }) {
+            target = (item.persistentModelID, .center)
+        } else {
+            switch searchReturnPoint {
+            case .item(let id):
+                target = list.allItems.first { $0.uuid == id }.map { ($0.persistentModelID, .top) }
+            case .group(let id):
+                target = groups.first { $0.uuid == id }.map { ($0.persistentModelID, .top) }
+            case nil:
+                target = nil
+            }
+        }
+        searchReturnPoint = nil
+        itemOpenedWhileFiltering = nil
+        guard let target else { return }
+        Task { @MainActor in
+            await Task.yield()
+            proxy.scrollTo(target.id, anchor: target.anchor)
+        }
     }
 
     /// ⌘N: inline add in the group an item was added to last, else the first expanded one;
@@ -932,6 +1220,21 @@ struct ListViewInside: View {
             groupToDelete = group
         }
     }
+}
+
+/// The rows and group headers on screen (SR-36). A plain class in `@State`: rows report as
+/// they scroll in and out, and that must not redraw the screen.
+@MainActor
+private final class VisibleRows {
+    var targets: Set<RevealTarget> = []
+}
+
+/// Waits between attaching, presenting and detaching the list's search field.
+private enum SearchTiming {
+    /// After attaching, before presenting: the search controller is in place by then.
+    static let attach: Duration = .milliseconds(100)
+    /// A dismissal (or a focus change) has run its course.
+    static let settle: Duration = .milliseconds(400)
 }
 
 /// The sheets of the list screen; one `sheet(item:)`.

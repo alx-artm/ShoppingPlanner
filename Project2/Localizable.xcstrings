@@ -1,6 +1,134 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld items marked bought" : {
+      "comment" : "Toast and VoiceOver after a bulk action on a shopping list group / list. 'Bought' = purchased.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld item marked bought"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items marked bought"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld товара отмечены купленными"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld товаров отмечено купленными"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld товар отмечен купленным"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld товара отмечены купленными"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld items unchecked" : {
+      "comment" : "Toast and VoiceOver after a bulk action on a shopping list group / list. 'Bought' = purchased.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld item unchecked"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items unchecked"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Сняты отметки с %lld товаров"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Сняты отметки с %lld товаров"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Снята отметка с %lld товара"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Сняты отметки с %lld товаров"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Mark All Bought" : {
+      "comment" : "Bulk action on a shopping list group / list. 'Bought' = purchased.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отметить все купленными"
+          }
+        }
+      }
+    },
+    "Uncheck All" : {
+      "comment" : "Bulk action on a shopping list group / list. 'Bought' = purchased.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снять все отметки"
+          }
+        }
+      }
+    },
     "Data stays on this device. To turn on sync: Settings → [your name] → iCloud → Sumwise. Not signed in? Sign in to iCloud in Settings." : {
       "comment" : "Settings, iCloud footer: no iCloud account, or iCloud off for this app (BUG-41). The path in the iOS Settings app to turn on iCloud for this app.",
       "localizations" : {
@@ -41,6 +169,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Изменить товар…"
+          }
+        }
+      }
+    },
+    "Find" : {
+      "comment" : "iPad keyboard command (⌘F): opens the search field of the open list, or Home's search (spec 16 SR-59).",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Найти"
           }
         }
       }
@@ -100,6 +239,17 @@
         }
       }
     },
+    "Search" : {
+      "comment" : "List screen: toolbar button that opens the search field of this list (spec 16 S-2).",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск"
+          }
+        }
+      }
+    },
     "Search Lists and Items" : {
       "comment" : "Home search field prompt (spec 16 SR-19).",
       "localizations" : {
@@ -107,6 +257,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Поиск по спискам и товарам"
+          }
+        }
+      }
+    },
+    "Search This List" : {
+      "comment" : "List screen: prompt of the search field that filters this list (spec 16 S-2, SR-58).",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск в этом списке"
           }
         }
       }

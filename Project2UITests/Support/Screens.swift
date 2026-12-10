@@ -956,9 +956,33 @@ extension HomeScreen {
                                          "search.item.", "\(name),")).firstMatch
     }
 
+    /// The item result of `name` in `list`: "<name>, in <list>, …" (SR-53).
+    func itemResult(_ name: String, inList list: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@",
+                                         "search.item.", "\(name), in \(list),")).firstMatch
+    }
+
+    /// Item result checkboxes ("search.item.checkbox.<uuid>"), labelled with the item name (SR-70).
+    func itemCheckboxes(_ name: String) -> XCUIElementQuery {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
+                                         "search.item.checkbox.", name))
+    }
+
     /// A group result ("search.group.<uuid>"); its label is "Group, <name>, in <list>, …" (SR-53).
     func groupResult(_ name: String, inList list: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
                                          "search.group.", ", \(name), in \(list),")).firstMatch
+    }
+}
+
+// MARK: - Search This List (spec 16 S-2)
+
+extension ListDetailScreen {
+    /// 🔍 before ⋯ in the top toolbar.
+    var searchButton: XCUIElement { app.buttons["listDetail.searchButton"] }
+    var searchField: XCUIElement { app.searchFields["Search This List"] }
+    /// The system button that closes the field ("close" on iOS 26, "Cancel" on older systems).
+    var searchCancelButton: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label IN %@", ["close", "Close", "Cancel"])).firstMatch
     }
 }

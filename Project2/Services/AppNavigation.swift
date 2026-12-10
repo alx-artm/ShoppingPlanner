@@ -108,6 +108,15 @@ final class AppNavigation {
         requestedReveal = RevealRequest(listID: listID, target: target, opensItem: opensItem)
     }
 
+    /// ⌘F presses (spec 16 SR-59). The open list opens its own search; with no list open, Home
+    /// opens its search. A counter, not a closure in `FocusedValues`: a closure is a new value
+    /// on every render, and publishing one from Home re-rendered it without end.
+    private(set) var findRequests = 0
+
+    func requestFind() {
+        findRequests += 1
+    }
+
     /// Hands the reveal for `listID` to its screen once and forgets it.
     func takeReveal(for listID: UUID) -> RevealRequest? {
         guard let request = requestedReveal, request.listID == listID else { return nil }

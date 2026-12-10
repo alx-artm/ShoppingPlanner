@@ -3,7 +3,8 @@
 //  Project2
 //
 //  The header of a group on the list screen (spec 04 LD-02, LD-04): the whole
-//  header collapses / expands the group; ⋯ has Rename, Add Item, Delete Group.
+//  header collapses / expands the group; ⋯ has Rename, Add Item, Mark All Bought or
+//  Uncheck All (spec 17), Delete Group.
 //  The amount is the group's planned total; a collapsed group shows "(3)".
 //
 //  M4.6 (LD-30...LD-32, LD-35): the leading chevron sits in the list's icon
@@ -19,6 +20,13 @@ struct GroupHeaderView: View {
     let onRename: () -> Void
     let onAddItem: () -> Void
     let onDelete: () -> Void
+    /// The list's search is filtering (spec 16 S-2): the group shows expanded whatever its stored
+    /// state, a tap doesn't collapse it, and there is no "Add Item" (SR-32, SR-34).
+    var isFiltering = false
+    /// "Mark All Bought" or "Uncheck All" in ⋯ and as a VoiceOver action; `nil` hides it
+    /// (empty group, filtering, Reorder Items: `BulkCheckMenu.groupAction`, spec 17).
+    var bulkAction: GroupBulkAction? = nil
+    var onBulkAction: (GroupBulkAction) -> Void = { _ in }
 
     @Environment(LocalUIState.self) private var uiState
     @Environment(\.locale) private var locale
@@ -44,11 +52,15 @@ struct GroupHeaderView: View {
         .textCase(nil)
     }
 
-    private var isExpanded: Bool { uiState.isExpanded(group.uuid) }
+    private var isExpanded: Bool {
+        ListFilter.showsExpanded(stored: uiState.isExpanded(group.uuid), isFiltering: isFiltering)
+    }
     private var itemCount: Int { group.items?.count ?? 0 }
 
     private var toggleButton: some View {
         Button {
+            // SR-32: the stored state is left alone while filtering.
+            guard !isFiltering else { return }
             withAnimation(reduceMotion ? nil : .default) {
                 uiState.setExpanded(!isExpanded, for: group.uuid)
             }
@@ -79,6 +91,12 @@ struct GroupHeaderView: View {
             currencyCode: group.listCurrencyCode, locale: locale)))
         .accessibilityValue(isExpanded ? Text("Expanded") : Text("Collapsed"))
         .accessibilityAddTraits(.isHeader)
+        // BC-22: the group's bulk action without finding ⋯ (as HM-16 does on Home).
+        .accessibilityActions {
+            if let bulkAction {
+                Button(bulkAction.title) { onBulkAction(bulkAction) }
+            }
+        }
         .accessibilityIdentifier("group.header.\(group.name)")
     }
 
@@ -146,9 +164,17 @@ struct GroupHeaderView: View {
         Menu {
             Button("Rename", systemImage: "pencil", action: onRename)
                 .accessibilityIdentifier("group.menu.rename")
-            Button("Add Item", systemImage: "plus", action: onAddItem)
-                .accessibilityIdentifier("group.menu.addItem")
+            if !isFiltering {
+                Button("Add Item", systemImage: "plus", action: onAddItem)
+                    .accessibilityIdentifier("group.menu.addItem")
+            }
             Divider()
+            // Spec 17 §6.1: one item whose label says what it will do (BC-D2 A).
+            if let bulkAction {
+                Button(bulkAction.title, systemImage: bulkAction.systemImage) { onBulkAction(bulkAction) }
+                    .accessibilityIdentifier("group.menu.\(bulkAction.identifier)")
+                Divider()
+            }
             Button("Delete Group", systemImage: "trash", role: .destructive, action: onDelete)
                 .accessibilityIdentifier("group.menu.delete")
         } label: {

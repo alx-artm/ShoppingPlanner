@@ -4,7 +4,8 @@
 //
 //  iPad keyboard shortcuts (spec 08 AD-12, M4 plan step 6, Q5 → A):
 //  ⌘N new item, ⇧⌘N new group, ⌘⌫ delete the item in an open item sheet
-//  (it asks first), ⇧⌘M toggle Must-Have in an open item sheet (spec 11, MH-15).
+//  (it asks first), ⇧⌘M toggle Must-Have in an open item sheet (spec 11, MH-15),
+//  ⌘F search: the open list's, else Home's (spec 16 SR-59).
 //  There is deliberately no shortcut for deleting a list.
 //
 //  Commands live on the scene, so they show in the iPadOS menu bar and in
@@ -33,11 +34,15 @@ struct ItemShortcutActions {
 extension FocusedValues {
     @Entry var listShortcutActions: ListShortcutActions?
     @Entry var itemShortcutActions: ItemShortcutActions?
+    /// The window's navigation, for ⌘F (spec 16 SR-59). One object per window, so the value
+    /// stays the same between renders.
+    @Entry var appNavigation: AppNavigation?
 }
 
 struct PlannerCommands: Commands {
     @FocusedValue(\.listShortcutActions) private var listActions
     @FocusedValue(\.itemShortcutActions) private var itemActions
+    @FocusedValue(\.appNavigation) private var navigation
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
@@ -55,6 +60,10 @@ struct PlannerCommands: Commands {
             Button("Toggle Must-Have") { itemActions?.toggleMustHave() }
                 .keyboardShortcut("m", modifiers: [.command, .shift])
                 .disabled(itemActions == nil)
+            // SR-59: the open list takes it, else Home (see `AppNavigation.requestFind`).
+            Button("Find") { navigation?.requestFind() }
+                .keyboardShortcut("f", modifiers: .command)
+                .disabled(navigation == nil)
         }
     }
 }

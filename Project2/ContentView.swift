@@ -39,6 +39,8 @@ struct ContentView: View {
             detail
         }
         .environment(navigation)
+        // ⌘F (spec 16 SR-59) asks the navigation, which tells the list or Home.
+        .focusedSceneValue(\.appNavigation, navigation)
         // BUG-34: read here, at the window, not in the sidebar column, whose own size class
         // need not be the window's.
         .environment(\.showsListSelection, horizontalSizeClass == .regular)
