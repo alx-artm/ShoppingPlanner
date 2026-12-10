@@ -8,6 +8,7 @@
 //  (Home → push list); on iPad and the unfolded iPhone Duo both columns show.
 //
 
+import StoreKit
 import SwiftData
 import SwiftUI
 
@@ -61,6 +62,8 @@ struct ContentView: View {
         .onChange(of: lists.map(\.uuid)) { _, ids in
             navigation.dropSelectionIfMissing(existing: Set(ids))
         }
+        // D-12: the App Store review prompt, after a moment of success.
+        .modifier(ReviewPromptPresenter())
     }
 
     @ViewBuilder
@@ -108,6 +111,52 @@ private struct ErrorBanner: View {
         .padding(.horizontal)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("errorBanner")
+    }
+}
+
+/// D-12: shows the App Store review prompt about a second after a moment of success, once the
+/// UI is calm: no sheet, alert or menu presented and no keyboard up. If it doesn't calm down
+/// within `attempts` seconds the moment is dropped (`ReviewPrompter.skip`), so the prompt
+/// never cuts into what the user is doing. Each window has one; the first to ask wins.
+private struct ReviewPromptPresenter: ViewModifier {
+    /// `nil` in previews: no prompt.
+    @Environment(ReviewPrompter.self) private var prompter: ReviewPrompter?
+    @Environment(\.requestReview) private var requestReview
+    @State private var keyboardIsUp = false
+
+    private static let delay = Duration.seconds(1)
+    private static let attempts = 10
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                keyboardIsUp = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                keyboardIsUp = false
+            }
+            // A new id cancels the wait: the prompt was shown elsewhere, or a deferral started (SR-80).
+            .task(id: prompter?.shouldPrompt ?? false) {
+                guard let prompter, prompter.shouldPrompt else { return }
+                for _ in 0..<Self.attempts {
+                    try? await Task.sleep(for: Self.delay)
+                    guard !Task.isCancelled, prompter.shouldPrompt else { return }
+                    if !keyboardIsUp && !Self.isPresenting {
+                        requestReview()
+                        prompter.didPrompt()
+                        return
+                    }
+                }
+                prompter.skip()
+            }
+    }
+
+    /// A sheet, alert, confirmation dialog or popover is on screen (or on its way) in a window.
+    private static var isPresenting: Bool {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .contains { $0.isKeyWindow && $0.rootViewController?.presentedViewController != nil }
     }
 }
 

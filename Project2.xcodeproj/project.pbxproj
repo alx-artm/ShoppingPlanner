@@ -81,6 +81,9 @@
 		5FC1D0DE2F90000100000002 /* LinkCardMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FC1D0DE2F90000100000001 /* LinkCardMetrics.swift */; };
 		5FC1D0DE2F90000100000003 /* LinkCardMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FC1D0DE2F90000100000001 /* LinkCardMetrics.swift */; };
 		5FC1D0DE2F90000100000005 /* Radius.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FC1D0DE2F90000100000004 /* Radius.swift */; };
+		5FD3C0DE2F00000100000002 /* ReviewPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FD3C0DE2F00000100000001 /* ReviewPrompt.swift */; };
+		5FD3C0DE2F00000100000003 /* ReviewPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FD3C0DE2F00000100000001 /* ReviewPrompt.swift */; };
+		5FD3C0DE2F00000100000005 /* ReviewPrompter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FD3C0DE2F00000100000004 /* ReviewPrompter.swift */; };
 		5FC46C0DE2F0000100000002 /* GroupRhythm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FC46C0DE2F0000100000001 /* GroupRhythm.swift */; };
 		5FC77C0DE300000100000002 /* ListCurrencyChange.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FC77C0DE300000100000001 /* ListCurrencyChange.swift */; };
 		5FC77C0DE300000100000003 /* ListCurrencyChange.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FC77C0DE300000100000001 /* ListCurrencyChange.swift */; };
@@ -278,6 +281,8 @@
 		5FBEC0DE2F45000100000007 /* ICloudSyncStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudSyncStatus.swift; sourceTree = "<group>"; };
 		5FC1D0DE2F90000100000001 /* LinkCardMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkCardMetrics.swift; sourceTree = "<group>"; };
 		5FC1D0DE2F90000100000004 /* Radius.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Radius.swift; sourceTree = "<group>"; };
+		5FD3C0DE2F00000100000001 /* ReviewPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPrompt.swift; sourceTree = "<group>"; };
+		5FD3C0DE2F00000100000004 /* ReviewPrompter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPrompter.swift; sourceTree = "<group>"; };
 		5FC46C0DE2F0000100000001 /* GroupRhythm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupRhythm.swift; sourceTree = "<group>"; };
 		5FC77C0DE300000100000001 /* ListCurrencyChange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListCurrencyChange.swift; sourceTree = "<group>"; };
 		5FC88A0DE300000100000001 /* AppLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLinks.swift; sourceTree = "<group>"; };
@@ -408,6 +413,7 @@
 				5FB1C0DE2EB500010000000A /* Persistence.swift */,
 				5FB1C0DE2EB500010000000C /* LocalUIState.swift */,
 				5F16C0DE3000000100000007 /* SearchIndexCache.swift */,
+				5FD3C0DE2F00000100000004 /* ReviewPrompter.swift */,
 				5FB1C0DE2EB500010000000E /* PlannerStore.swift */,
 				5FB2C0DE2EC5000100000007 /* AppSettings.swift */,
 				5FBAC0DE2F25000100000005 /* LinkMetadataFetching.swift */,
@@ -431,6 +437,7 @@
 			isa = PBXGroup;
 			children = (
 				5FBEC0DE2F45000100000007 /* ICloudSyncStatus.swift */,
+				5FD3C0DE2F00000100000001 /* ReviewPrompt.swift */,
 				5FCB6D162DF976930099AB52 /* GroupModel.swift */,
 				5FCB6D172DF976930099AB52 /* ItemModel.swift */,
 				5FCB6D182DF976930099AB52 /* ListModel.swift */,
@@ -771,6 +778,8 @@
 				5FB3C0DE2ED500010000000E /* AppNavigation.swift in Sources */,
 				5FB3C0DE2ED5000100000010 /* ListIconBadge.swift in Sources */,
 				5FC1D0DE2F90000100000005 /* Radius.swift in Sources */,
+				5FD3C0DE2F00000100000002 /* ReviewPrompt.swift in Sources */,
+				5FD3C0DE2F00000100000005 /* ReviewPrompter.swift in Sources */,
 				5FB3C0DE2ED5000100000012 /* ListTileView.swift in Sources */,
 				5FB3C0DE2ED5000100000014 /* ListInfoView.swift in Sources */,
 				5FE8A16000000000000000A2 /* ListInfoForm.swift in Sources */,
@@ -888,6 +897,7 @@
 				5FE8A16000000000000000A4 /* IconCatalog.swift in Sources */,
 				5FE8A16000000000000000A5 /* CurrencyPickerView.swift in Sources */,
 				5FC1D0DE2F90000100000003 /* LinkCardMetrics.swift in Sources */,
+				5FD3C0DE2F00000100000003 /* ReviewPrompt.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
