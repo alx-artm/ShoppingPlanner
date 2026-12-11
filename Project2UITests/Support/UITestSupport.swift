@@ -179,6 +179,14 @@ extension XCUIElement {
     /// Waits until the element exists *and* is hittable (on screen, not covered,
     /// not mid-animation). Gestures sent before that can be silently lost.
     /// Not the `"exists == true AND hittable == true"` predicate: see `isOnScreenAndHittable`.
+    ///
+    /// When the wait times out, the element gets one last look before the test fails. One check
+    /// is three accessibility queries (exists, frame, isHittable). On a slow runner each query can
+    /// take 3–4 s, so a single check outlasts the whole timeout and the waiter gives up while
+    /// the check is still running, whatever it would answer. CI run 48741475767 (iPhone 17 Pro,
+    /// iOS 26.5): the item details Must-Have switch, settled on screen in the recording, failed
+    /// "not hittable after 10.0s" after one ~9 s check, at a different step on the try and on
+    /// the retry. The last look costs nothing when the element is hittable in time.
     @MainActor
     @discardableResult
     func waitToBeHittable(timeout: TimeInterval = uiTimeout,
@@ -188,8 +196,11 @@ extension XCUIElement {
             MainActor.assumeIsolated { element.isOnScreenAndHittable }
         }
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: self)
-        XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: timeout), .completed,
-                       "\(self) is not hittable after \(timeout)s", file: file, line: line)
+        let result = XCTWaiter().wait(for: [expectation], timeout: timeout)
+        if result != .completed && !isOnScreenAndHittable {
+            XCTFail("\(self) is not hittable after \(timeout)s (waiter: \(result.rawValue))",
+                    file: file, line: line)
+        }
         return self
     }
 
@@ -206,6 +217,8 @@ extension XCUIElement {
             // The wait for `other` paces the loop (no sleep) and ends early if it appears.
         } while !other.waitForExistence(timeout: 0.5) && Date() < deadline
         if other.exists { return true }
+        // A last look, as in `waitToBeHittable(timeout:)`: the last check can outlast the deadline.
+        if isOnScreenAndHittable { return false }
         XCTFail("\(self) is not hittable (and \(other) did not appear) after \(timeout)s",
                 file: file, line: line)
         return false
