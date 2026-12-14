@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+#
+# preview-site — serves the made-up shop page of App Preview video A (spec 18 §3.3) as
+# https://nordhome.shop on this Mac, for the simulator's Safari. No sudo, nothing leaves the Mac.
+#
+#   scripts/preview-site --certs <folder> [--https-port 8443] [--proxy-port 8888]
+#
+# What runs:
+# - HTTPS on 127.0.0.1:<https-port> with a certificate for nordhome.shop, signed by a local CA.
+#   Both are made with openssl on the first run and kept in <folder> (never in the repo).
+#   The simulator trusts the CA after `xcrun simctl keychain <udid> add-root-cert <folder>/ca.pem`.
+#   Pages: AppStore/preview-site (EN /p/oak-side-table, RU /ru/p/oak-side-table); /pictures/ is
+#   AppStore/demo-pictures (SVG, sharp on a 3x screen), /images/ is Project2UITests/DemoPictures
+#   (PNG: og:image, which the Share Extension downloads).
+# - A tiny proxy on 127.0.0.1:<proxy-port> that knows one host: CONNECT nordhome.shop:443 is
+#   tunnelled to the HTTPS server, anything else is refused. It also serves /proxy.pac, which
+#   sends nordhome.shop to the proxy and everything else DIRECT. Why: the simulator resolves
+#   names with the Mac's resolver, so "nordhome.shop" needs either an /etc/hosts line (sudo) or
+#   a proxy. A PAC set on the Mac's active network service (scripts/capture-previews does it
+#   with `networksetup`, admin user, no sudo, and restores it) routes only this one host.
+#
+# With an /etc/hosts line instead (`127.0.0.1 nordhome.shop`), run with --https-port 443: macOS
+# lets a normal user listen on 443.
+#
+import argparse
+import http.server
+import os
+import select
+import socket
+import ssl
+import subprocess
+import sys
+import threading
+
+HOST = "nordhome.shop"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SITE = os.path.join(ROOT, "AppStore", "preview-site")
+FOLDERS = {
+    "/pictures/": os.path.join(ROOT, "AppStore", "demo-pictures"),
+    "/images/": os.path.join(ROOT, "Project2UITests", "DemoPictures"),
+}
+
+
+def make_certificates(folder):
+    """A local CA and a nordhome.shop certificate (iOS: SAN, serverAuth, ≤ 398 days)."""
+    os.makedirs(folder, exist_ok=True)
+    ca_key, ca_pem = os.path.join(folder, "ca.key"), os.path.join(folder, "ca.pem")
+    key, csr, pem = (os.path.join(folder, name) for name in ("site.key", "site.csr", "site.pem"))
+    if os.path.exists(pem):
+        return pem, key
+    run = lambda *args: subprocess.run(args, check=True, capture_output=True)
+    run("openssl", "req", "-x509", "-new", "-newkey", "rsa:2048", "-nodes", "-keyout", ca_key, "-out", ca_pem,
+        "-days", "365", "-subj", "/CN=Sumwise App Preview Local CA",
+        "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign")
+    run("openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", csr,
+        "-subj", "/CN=" + HOST)
+    extensions = os.path.join(folder, "site.ext")
+    with open(extensions, "w") as file:
+        file.write("basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\n"
+                   "extendedKeyUsage=serverAuth\nsubjectAltName=DNS:%s,DNS:www.%s\n" % (HOST, HOST))
+    run("openssl", "x509", "-req", "-in", csr, "-CA", ca_pem, "-CAkey", ca_key, "-CAcreateserial",
+        "-out", pem, "-days", "300", "-sha256", "-extfile", extensions)
+    return pem, key
+
+
+class SiteHandler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=SITE, **kwargs)
+
+    def translate_path(self, path):
+        for prefix, folder in FOLDERS.items():
+            if path.startswith(prefix):
+                name = os.path.basename(path.split("?", 1)[0])
+                return os.path.join(folder, name)
+        return super().translate_path(path)
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def log_message(self, format, *args):
+        sys.stderr.write("site  %s\n" % (format % args))
+
+
+def pac(proxy_port):
+    return ("function FindProxyForURL(url, host) {\n"
+            "  if (host == \"%s\" || dnsDomainIs(host, \".%s\")) return \"PROXY 127.0.0.1:%d\";\n"
+            "  return \"DIRECT\";\n}\n" % (HOST, HOST, proxy_port)).encode()
+
+
+def make_proxy_handler(https_port, proxy_port):
+    class ProxyHandler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path.split("?", 1)[0] == "/proxy.pac":
+                body = pac(proxy_port)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ns-proxy-autoconfig")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            elif HOST in self.path:
+                # http://nordhome.shop/... through the proxy: the shop is HTTPS only.
+                self.send_response(301)
+                self.send_header("Location", "https://" + self.path.split("://", 1)[-1])
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            else:
+                self.send_error(403)
+
+        def do_CONNECT(self):
+            host = self.path.rsplit(":", 1)[0]
+            if host not in (HOST, "www." + HOST):
+                self.send_error(403)
+                return
+            upstream = socket.create_connection(("127.0.0.1", https_port))
+            self.send_response(200, "Connection established")
+            self.end_headers()
+            sockets = [self.connection, upstream]
+            try:
+                while True:
+                    readable, _, failed = select.select(sockets, [], sockets, 30)
+                    if failed or not readable:
+                        break
+                    for source in readable:
+                        data = source.recv(65536)
+                        if not data:
+                            return
+                        (upstream if source is self.connection else self.connection).sendall(data)
+            finally:
+                upstream.close()
+
+        def log_message(self, format, *args):
+            sys.stderr.write("proxy %s\n" % (format % args))
+
+    return ProxyHandler
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--certs", required=True, help="folder for the CA and the site certificate")
+    parser.add_argument("--https-port", type=int, default=8443)
+    parser.add_argument("--proxy-port", type=int, default=8888)
+    options = parser.parse_args()
+
+    pem, key = make_certificates(options.certs)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(pem, key)
+    # 443 (the /etc/hosts setup) listens on every address; a proxy port only on loopback.
+    address = "0.0.0.0" if options.https_port == 443 else "127.0.0.1"
+    site = http.server.ThreadingHTTPServer((address, options.https_port), SiteHandler)
+    site.socket = context.wrap_socket(site.socket, server_side=True)
+    proxy = http.server.ThreadingHTTPServer(("127.0.0.1", options.proxy_port),
+                                            make_proxy_handler(options.https_port, options.proxy_port))
+    threading.Thread(target=proxy.serve_forever, daemon=True).start()
+    print("https://%s on %s:%d; proxy and http://127.0.0.1:%d/proxy.pac; CA %s"
+          % (HOST, address, options.https_port, options.proxy_port,
+             os.path.join(options.certs, "ca.pem")), flush=True)
+    try:
+        site.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

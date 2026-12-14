@@ -1,0 +1,28 @@
+{
+  "videos": [
+    {
+      "id": "A",
+      "output": "A-share",
+      "maxStill": 0.85,
+      "segments": [["safari", "savedSafari"], ["app", "end"]],
+      "captions": [
+        { "text": "Save it from Safari", "from": "safari" },
+        { "text": "Photo and price, filled in", "from": "composer" },
+        { "text": "Your budget, updated", "from": "app" }
+      ],
+      "poster": { "mark": "composer", "offset": 2.2 }
+    },
+    {
+      "id": "B",
+      "output": "B-search",
+      "maxStill": 0.7,
+      "segments": [["home", "end"]],
+      "captions": [
+        { "text": "Search every list", "from": "home" },
+        { "text": "Tick it off right here", "from": "tick" },
+        { "text": "Jump straight to it", "from": "jump" }
+      ],
+      "poster": { "mark": "tick", "offset": 1.2 }
+    }
+  ]
+}

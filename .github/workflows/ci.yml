@@ -44,6 +44,9 @@ name: CI
 # AppStoreScreenshotsUITests is in no list either: it is not a test but the App Store
 # screenshot generator (spec 13 §5.6). It is run by hand before a release, see the comment at
 # the top of Project2UITests/AppStoreScreenshotsUITests.swift.
+# AppPreviewUITests is in no list for the same reason: the scripted takes of the App Preview
+# videos (spec 18), run by scripts/capture-previews. Its methods also skip themselves unless that
+# script sets PREVIEW_TAKE, so a local ⌘U never plays them.
 
 on:
   pull_request:

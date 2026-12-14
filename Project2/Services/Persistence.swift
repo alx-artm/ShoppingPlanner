@@ -205,6 +205,15 @@ enum LaunchConfiguration {
         isUITesting && ProcessInfo.processInfo.arguments.contains(uiTestsDemoDataArgument)
     }
 
+    /// Together with `-UITests -UITestsDemoData`: the demo data without its archived list, so
+    /// Home has no Archive row (screenshot S1, spec 18 SM-04: the row would sit half under the
+    /// bottom search field).
+    static let uiTestsDemoDataNoArchiveArgument = "-UITestsDemoDataNoArchive"
+
+    static var wantsDemoDataWithoutArchive: Bool {
+        wantsDemoData && ProcessInfo.processInfo.arguments.contains(uiTestsDemoDataNoArchiveArgument)
+    }
+
     /// Together with `-UITests -UITestsDemoData`: `-UITestsDemoPictures <folder>`, the product
     /// pictures of the demo data (`<name>.png`, kept in the UI test bundle). Without it the
     /// demo links have no pictures.
