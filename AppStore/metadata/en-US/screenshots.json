@@ -6,10 +6,10 @@
     { "id": "S4", "headline": "Find anything. Tick it off.", "subline": "Search every list, right in the shop" },
     { "id": "S5", "headline": "★\u00a0Must-haves come first", "subline": "See at once when the plan runs over", "callout": { "zoom": 1.6, "padding": 36, "radius": 44, "dy": -30 } },
     { "id": "S6", "headline": "Links with photos and prices", "subline": "Open the shop page in one tap" },
-    { "id": "S7", "headline": "Every trip in its own currency", "subline": "Euros in Lisbon, dollars at home", "theme": "dark" },
+    { "id": "S7", "headline": "Every trip in its own currency", "subline": "Euros in Lisbon, your currency at home", "theme": "dark" },
     { "id": "P1", "headline": "Your whole plan at a glance", "subline": "Lists on the left, details on the right" },
     { "id": "P2", "headline": "Find anything. Tick it off.", "subline": "Search every list and jump right to it" },
     { "id": "P3", "headline": "Links with photos and prices", "subline": "Made for iPad. Synced via iCloud." },
-    { "id": "P4", "headline": "Every trip in its own currency", "subline": "Euros in Lisbon, dollars at home", "theme": "dark" }
+    { "id": "P4", "headline": "Every trip in its own currency", "subline": "Euros in Lisbon, your currency at home", "theme": "dark" }
   ]
 }
