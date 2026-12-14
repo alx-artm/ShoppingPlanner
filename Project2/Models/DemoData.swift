@@ -115,6 +115,14 @@ enum DemoData {
         return true
     }
 
+    /// `-UITestsDemoDataNoArchive`: deletes the archived list, so Home shows no Archive row
+    /// (screenshot S1, spec 18 SM-04). Search frames keep it (Coconut milk, S4).
+    @MainActor
+    static func removeArchived(_ lists: Lists, from context: ModelContext) throws {
+        context.delete(lists.birthday)
+        try context.save()
+    }
+
     @MainActor
     @discardableResult
     static func populate(_ context: ModelContext, language: Language,

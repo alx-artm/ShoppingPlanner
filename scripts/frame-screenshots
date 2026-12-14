@@ -11,13 +11,24 @@
 //  Usage (from the repo root):
 //    scripts/frame-screenshots [--variant a|b] [--locales en-US,ru] [--frames S1,S2]
 //                              [--out <folder>] [--contact-sheet <file.png>]
-//  --variant a   headline only (default)
-//  --variant b   headline + a smaller subline (frames without a subline get none)
+//  --variant a   headline only (the 1.0 set)
+//  --variant b   headline + a smaller subline (default since 1.1, spec 18 §2.2.1; frames
+//                without a subline get none)
 //  --out         default AppStore/screenshots/framed; files land in <out>/<locale>/<device>/
-//  --contact-sheet  also writes all produced frames side by side, small, into one PNG
+//  --contact-sheet  also writes all produced frames, small, into one PNG: a row per locale and
+//                   device class (iPhone, iPad), for the review
 //
 //  screenshots.json: { "frames": [ { "id": "S1", "headline": "…", "subline": "…",
-//  "theme": "dark" } ] }. "theme": "dark" makes the gradient darker (S6, P3).
+//  "theme": "dark", "callout": { "zoom": 1.3, "dy": 0, "padding": 0, "radius": 40 } } ] }.
+//  "theme": "dark" makes the gradient darker (S7, P4).
+//
+//  "callout" (spec 18 §2.2.2): a magnified copy of one UI element in a rounded card with a soft
+//  shadow, over the device. The element's rect comes from the capture, not from this file:
+//  raw/<locale>/<device>/<frame>.callout.json, { "x", "y", "w", "h" } in raw pixels, written by
+//  AppStoreScreenshotsUITests. The card is centered on the element's own place (kept inside the
+//  canvas), moved "dy" output pixels (positive = lower), "zoom" times the element's size on the
+//  drawn screen, with "padding" output pixels around it in the element's own background color
+//  and "radius" output pixels of corner radius. "center": true centers it on the canvas instead.
 //
 
 import AppKit
@@ -26,7 +37,7 @@ import Foundation
 // MARK: - Options
 
 struct Options {
-    var variant = "a"
+    var variant = "b"
     var locales: [String]? = nil
     var frames: Set<String>? = nil
     var out = "AppStore/screenshots/framed"
@@ -69,7 +80,11 @@ let darkGradient = (top: color(0x6A2C93), bottom: color(0x3A1556))
 struct DeviceStyle {
     let canvas: CGSize
     /// The screen's width in the frame; the raw screenshot is scaled to it.
-    let screenWidth: CGFloat
+    var screenWidth: CGFloat
+    /// The most of the screen allowed below the canvas's bottom edge; a taller text block makes
+    /// the device smaller instead, so the bottom of the screen (the summary bar) stays in frame.
+    /// `nil`: no limit.
+    var maxScreenOverflow: CGFloat? = nil
     let bezel: CGFloat
     /// The display's own corner radius at this scale.
     let screenRadius: CGFloat
@@ -83,13 +98,15 @@ struct DeviceStyle {
     let island: CGSize?
     let islandTop: CGFloat
     let hasSideButtons: Bool
+    /// The callout card's white rim, in output pixels.
+    var calloutRim: CGFloat = 6
 
     static let iPhone = DeviceStyle(
         canvas: CGSize(width: 1320, height: 2868), screenWidth: 1060, bezel: 30, screenRadius: 150,
         headlineSize: 104, sublineSize: 50, topMargin: 150, sideMargin: 90, gap: 96,
         island: CGSize(width: 300, height: 88), islandTop: 30, hasSideButtons: true)
     static let iPad = DeviceStyle(
-        canvas: CGSize(width: 2064, height: 2752), screenWidth: 1720, bezel: 44, screenRadius: 44,
+        canvas: CGSize(width: 2064, height: 2752), screenWidth: 1720, maxScreenOverflow: 90, bezel: 44, screenRadius: 44,
         headlineSize: 120, sublineSize: 58, topMargin: 150, sideMargin: 160, gap: 100,
         island: nil, islandTop: 0, hasSideButtons: false)
 
@@ -103,6 +120,45 @@ struct Frame: Decodable {
     let headline: String
     let subline: String?
     let theme: String?
+    let callout: Callout?
+}
+
+struct Callout: Decodable {
+    /// The card's size against the element's size on the drawn screen.
+    var zoom: CGFloat = 1.3
+    /// Moves the card down (positive) from the element's own place, in output pixels.
+    var dy: CGFloat = 0
+    /// Space around the element inside the card, in output pixels.
+    var padding: CGFloat = 0
+    var radius: CGFloat = 40
+    /// Centered on the canvas instead of on the element (for elements near a screen edge).
+    var center = false
+
+    enum CodingKeys: String, CodingKey { case zoom, dy, padding, radius, center }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        zoom = try container.decodeIfPresent(CGFloat.self, forKey: .zoom) ?? zoom
+        dy = try container.decodeIfPresent(CGFloat.self, forKey: .dy) ?? dy
+        padding = try container.decodeIfPresent(CGFloat.self, forKey: .padding) ?? padding
+        radius = try container.decodeIfPresent(CGFloat.self, forKey: .radius) ?? radius
+        center = try container.decodeIfPresent(Bool.self, forKey: .center) ?? center
+    }
+}
+
+/// The element to magnify, in raw screenshot pixels (top-left origin).
+struct CalloutRect: Decodable {
+    let x: CGFloat
+    let y: CGFloat
+    let w: CGFloat
+    let h: CGFloat
+}
+
+/// `<frame>.callout.json` next to the raw `<frame>.png`, if the capture wrote one.
+func calloutRect(nextTo screenshot: URL) -> CalloutRect? {
+    let file = screenshot.deletingPathExtension().appendingPathExtension("callout.json")
+    guard let data = try? Data(contentsOf: file) else { return nil }
+    return try? JSONDecoder().decode(CalloutRect.self, from: data)
 }
 
 struct Metadata: Decodable {
@@ -191,7 +247,9 @@ func makeContext(_ size: CGSize) -> CGContext {
 }
 
 /// A clean device: dark rim, thin light edge, side buttons, the screen, and the iPhone's island.
-func drawDevice(_ screenshot: CGImage, style: DeviceStyle, top: CGFloat, in context: CGContext) {
+/// Returns the screen's rect on the canvas.
+@discardableResult
+func drawDevice(_ screenshot: CGImage, style: DeviceStyle, top: CGFloat, in context: CGContext) -> CGRect {
     let canvas = style.canvas
     let scale = style.screenWidth / CGFloat(screenshot.width)
     let screenSize = CGSize(width: style.screenWidth, height: CGFloat(screenshot.height) * scale)
@@ -249,9 +307,66 @@ func drawDevice(_ screenshot: CGImage, style: DeviceStyle, top: CGFloat, in cont
         context.addPath(CGPath(roundedRect: rect, cornerWidth: island.height / 2, cornerHeight: island.height / 2, transform: nil))
         context.fillPath()
     }
+    return screen
 }
 
-func render(screenshot: CGImage, frame: Frame, style: DeviceStyle, variant: String) -> CGImage {
+/// The color just inside the crop's top-left corner: the element's own background, for the
+/// card's padding (white in light frames, dark gray in dark ones).
+func backgroundColor(of image: CGImage) -> CGColor {
+    var pixel = [UInt8](repeating: 0, count: 4)
+    let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    let inset = min(6, image.width / 2, image.height / 2)
+    // Draw the image so that its pixel (inset, inset) from the top-left lands on the 1×1 context.
+    context.draw(image, in: CGRect(x: -inset, y: -(image.height - 1 - inset), width: image.width, height: image.height))
+    return CGColor(srgbRed: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255, blue: CGFloat(pixel[2]) / 255, alpha: 1)
+}
+
+/// The callout card: the element cut out of the raw screenshot, magnified, with rounded corners,
+/// a thin white rim and a soft shadow (spec 18 §2.2.2).
+func drawCallout(_ callout: Callout, rect: CalloutRect, screenshot: CGImage, screen: CGRect,
+                 style: DeviceStyle, in context: CGContext) {
+    let scale = screen.width / CGFloat(screenshot.width)
+    guard let crop = screenshot.cropping(to: CGRect(x: rect.x, y: rect.y, width: rect.w, height: rect.h).integral) else {
+        return
+    }
+    let content = CGSize(width: CGFloat(crop.width) * scale * callout.zoom, height: CGFloat(crop.height) * scale * callout.zoom)
+    let size = CGSize(width: content.width + callout.padding * 2, height: content.height + callout.padding * 2)
+    // The element's center on the drawn screen (CoreGraphics' y grows upwards).
+    let sourceMid = CGPoint(x: screen.minX + (rect.x + rect.w / 2) * scale,
+                            y: screen.maxY - (rect.y + rect.h / 2) * scale)
+    let margin: CGFloat = 24
+    let midX = callout.center ? style.canvas.width / 2 : sourceMid.x
+    let x = min(max(midX - size.width / 2, margin), style.canvas.width - margin - size.width)
+    let card = CGRect(x: x, y: sourceMid.y - size.height / 2 - callout.dy, width: size.width, height: size.height)
+    let radius = callout.radius
+    let path = CGPath(roundedRect: card, cornerWidth: radius, cornerHeight: radius, transform: nil)
+
+    context.saveGState()
+    context.setShadow(offset: CGSize(width: 0, height: -24), blur: 80, color: color(0x1A0730, 0.6))
+    context.setFillColor(backgroundColor(of: crop))
+    context.addPath(path)
+    context.fillPath()
+    context.restoreGState()
+
+    context.saveGState()
+    context.addPath(path)
+    context.clip()
+    context.interpolationQuality = .high
+    context.draw(crop, in: card.insetBy(dx: callout.padding, dy: callout.padding))
+    context.restoreGState()
+
+    let rim = style.calloutRim
+    context.setStrokeColor(color(0xFFFFFF, 0.95))
+    context.setLineWidth(rim)
+    context.addPath(CGPath(roundedRect: card.insetBy(dx: -rim / 2, dy: -rim / 2),
+                           cornerWidth: radius + rim / 2, cornerHeight: radius + rim / 2, transform: nil))
+    context.strokePath()
+}
+
+func render(screenshot: CGImage, frame: Frame, style: DeviceStyle, variant: String,
+            calloutRect: CalloutRect?) -> CGImage {
     let canvas = style.canvas
     let context = makeContext(canvas)
     let gradientColors = frame.theme == "dark" ? darkGradient : lightGradient
@@ -265,33 +380,52 @@ func render(screenshot: CGImage, frame: Frame, style: DeviceStyle, variant: Stri
     let maxWidth = canvas.width - style.sideMargin * 2
     let headlineFont = roundedFont(size: style.headlineSize, weight: .bold)
     let headline = balancedLines(frame.headline, font: headlineFont, maxWidth: maxWidth)
+    // Spec 18 §2.2: at most 2 headline lines and a 1-line subline; say so when a text breaks it.
+    let headlineLines = headline.split(separator: "\n")
+    if headlineLines.count > 2 || headlineLines.contains(where: { width(of: String($0), font: headlineFont) > maxWidth }) {
+        print("warning: \(frame.id): the headline needs more than 2 lines")
+    }
     var y = style.topMargin
     y += drawText(attributed(headline, font: headlineFont, color: .white), top: y, in: canvas, maxWidth: maxWidth)
     if variant == "b", let subline = frame.subline {
         y += style.sublineSize * 0.5
         let sublineFont = roundedFont(size: style.sublineSize, weight: .medium)
+        if width(of: subline, font: sublineFont) > maxWidth { print("warning: \(frame.id): the subline wraps") }
         y += drawText(attributed(subline, font: sublineFont, color: NSColor.white.withAlphaComponent(0.82)),
                       top: y, in: canvas, maxWidth: maxWidth)
     }
     NSGraphicsContext.restoreGraphicsState()
 
-    drawDevice(screenshot, style: style, top: y + style.gap, in: context)
+    var fitted = style
+    if let overflow = style.maxScreenOverflow {
+        let available = canvas.height + overflow - (y + style.gap + style.bezel)
+        fitted.screenWidth = min(style.screenWidth, available * CGFloat(screenshot.width) / CGFloat(screenshot.height))
+    }
+    let screen = drawDevice(screenshot, style: fitted, top: y + style.gap, in: context)
+    if let callout = frame.callout, let calloutRect {
+        drawCallout(callout, rect: calloutRect, screenshot: screenshot, screen: screen, style: style, in: context)
+    }
     return context.makeImage()!
 }
 
 // MARK: - Contact sheet
 
-func contactSheet(_ images: [CGImage], cellHeight: CGFloat = 900, gap: CGFloat = 40) -> CGImage {
-    let widths = images.map { CGFloat($0.width) * cellHeight / CGFloat($0.height) }
-    let size = CGSize(width: widths.reduce(0, +) + gap * CGFloat(images.count + 1), height: cellHeight + gap * 2)
+/// `rows`: the frames of one locale and device class each, drawn top to bottom.
+func contactSheet(_ rows: [[CGImage]], cellHeight: CGFloat = 900, gap: CGFloat = 40) -> CGImage {
+    let widths = rows.map { $0.map { CGFloat($0.width) * cellHeight / CGFloat($0.height) } }
+    let rowWidths = widths.map { $0.reduce(0, +) + gap * CGFloat($0.count + 1) }
+    let size = CGSize(width: rowWidths.max() ?? 0, height: CGFloat(rows.count) * (cellHeight + gap) + gap)
     let context = makeContext(size)
     context.setFillColor(color(0xF2F2F5))
     context.fill(CGRect(origin: .zero, size: size))
     context.interpolationQuality = .high
-    var x = gap
-    for (image, width) in zip(images, widths) {
-        context.draw(image, in: CGRect(x: x, y: gap, width: width, height: cellHeight))
-        x += width + gap
+    for (index, (images, imageWidths)) in zip(rows, widths).enumerated() {
+        var x = gap
+        let y = size.height - CGFloat(index + 1) * (cellHeight + gap)
+        for (image, width) in zip(images, imageWidths) {
+            context.draw(image, in: CGRect(x: x, y: y, width: width, height: cellHeight))
+            x += width + gap
+        }
     }
     return context.makeImage()!
 }
@@ -302,7 +436,7 @@ let locales = options.locales ?? ((try? FileManager.default.contentsOfDirectory(
     .filter { !$0.hasPrefix(".") }.sorted()
 guard !locales.isEmpty else { fatalError("No raw screenshots in \(rawRoot.path); run scripts/capture-screenshots") }
 
-var produced: [CGImage] = []
+var produced: [[CGImage]] = []
 for locale in locales {
     let frames = metadata(for: locale)
     let localeFolder = rawRoot.appending(path: locale)
@@ -313,6 +447,7 @@ for locale in locales {
         let style = DeviceStyle.forDevice(device)
         let files = ((try? FileManager.default.contentsOfDirectory(atPath: localeFolder.appending(path: device).path)) ?? [])
             .filter { $0.hasSuffix(".png") }.sorted()
+        produced.append([])
         for file in files {
             let id = String(file.dropLast(4))
             if let wanted = options.frames, !wanted.contains(id) { continue }
@@ -323,15 +458,19 @@ for locale in locales {
             guard let screenshot = loadImage(localeFolder.appending(path: "\(device)/\(file)")) else {
                 fatalError("Can't read \(locale)/\(device)/\(file)")
             }
-            let image = render(screenshot: screenshot, frame: frame, style: style, variant: options.variant)
+            let rect = calloutRect(nextTo: localeFolder.appending(path: "\(device)/\(file)"))
+            if frame.callout != nil, rect == nil { print("warning: \(locale)/\(device)/\(id): no callout rect") }
+            let image = render(screenshot: screenshot, frame: frame, style: style, variant: options.variant,
+                               calloutRect: rect)
             let target = outRoot.appending(path: "\(locale)/\(device)/\(file)")
             try savePNG(image, to: target)
-            produced.append(image)
+            produced[produced.count - 1].append(image)
             print("\(target.path) \(image.width)×\(image.height)")
         }
     }
 }
 
+produced.removeAll { $0.isEmpty }
 if let sheet = options.contactSheet, !produced.isEmpty {
     let url = URL(fileURLWithPath: sheet, relativeTo: root)
     try savePNG(contactSheet(produced), to: url)

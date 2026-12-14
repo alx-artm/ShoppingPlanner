@@ -1,13 +1,15 @@
 {
   "frames": [
-    { "id": "S1", "headline": "Plan big purchases. Stay on budget.", "subline": "No account · No ads · iCloud sync" },
-    { "id": "S2", "headline": "Gifts for everyone, on budget", "subline": "One group per person, with what's left to spend" },
-    { "id": "S3", "headline": "Save products right from Safari", "subline": "Name, picture and price filled in for you" },
-    { "id": "S4", "headline": "★ See what you can't skip" },
-    { "id": "S5", "headline": "Links with pictures and prices" },
-    { "id": "S6", "headline": "Every trip in its own currency", "theme": "dark" },
-    { "id": "P1", "headline": "Your whole plan at a glance" },
-    { "id": "P2", "headline": "Made for iPad. Synced via iCloud." },
-    { "id": "P3", "headline": "Gifts, trips, renovations", "theme": "dark" }
+    { "id": "S1", "headline": "Plan big purchases. Stay on budget.", "subline": "No account · No ads · iCloud sync", "callout": { "zoom": 1.22, "radius": 76 } },
+    { "id": "S2", "headline": "Gifts for everyone, on budget", "subline": "One group per person, with what’s left", "callout": { "zoom": 1.6, "padding": 36, "radius": 44, "dy": -30 } },
+    { "id": "S3", "headline": "Save products from Safari", "subline": "Name, photo and price filled in for you" },
+    { "id": "S4", "headline": "Find anything. Tick it off.", "subline": "Search every list, right in the shop" },
+    { "id": "S5", "headline": "★\u00a0Must-haves come first", "subline": "See at once when the plan runs over", "callout": { "zoom": 1.6, "padding": 36, "radius": 44, "dy": -30 } },
+    { "id": "S6", "headline": "Links with photos and prices", "subline": "Open the shop page in one tap" },
+    { "id": "S7", "headline": "Every trip in its own currency", "subline": "Euros in Lisbon, dollars at home", "theme": "dark" },
+    { "id": "P1", "headline": "Your whole plan at a glance", "subline": "Lists on the left, details on the right" },
+    { "id": "P2", "headline": "Find anything. Tick it off.", "subline": "Search every list and jump right to it" },
+    { "id": "P3", "headline": "Links with photos and prices", "subline": "Made for iPad. Synced via iCloud." },
+    { "id": "P4", "headline": "Every trip in its own currency", "subline": "Euros in Lisbon, dollars at home", "theme": "dark" }
   ]
 }
