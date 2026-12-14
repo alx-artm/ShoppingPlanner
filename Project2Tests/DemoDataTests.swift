@@ -4,7 +4,8 @@
 //
 //  Spec 13 §5.4: the App Store screenshot data (`DemoData`, `-UITestsDemoData`). The frames
 //  promise what these check: three pinned lists, an over-budget renovation with 3 must-haves,
-//  a trip in euros, round roubles in Russian, and an archived list for the Archive row.
+//  a trip in euros, the same dollar amounts in Russian (no roubles), and an archived list for
+//  the Archive row.
 //  Spec 18 §2.3 (DD-1…DD-7, the 1.1 media): evergreen names, a renovation partly bought, and
 //  the search queries of S4 and App Preview video B with the results the storyboard needs.
 //
@@ -48,7 +49,7 @@ struct DemoDataTests {
             == remaining.reduce(0) { $0 + ($1.groups?.count ?? 0) })
     }
 
-    @Test("Currencies: local currency, the trip in euros in both languages")
+    @Test("Currencies: US dollars, the trip in euros, in both languages (no roubles)")
     func currencies() throws {
         let english = try populate(.en)
         #expect(english.all.filter { $0 !== english.trip }.allSatisfy { $0.currencyCode == "USD" })
@@ -57,7 +58,7 @@ struct DemoDataTests {
         // Its own container, kept alive: a context stops working without it.
         let russianContainer = try Persistence.makeInMemoryContainer()
         let russian = try DemoData.populate(russianContainer.mainContext, language: .ru)
-        #expect(russian.all.filter { $0 !== russian.trip }.allSatisfy { $0.currencyCode == "RUB" })
+        #expect(russian.all.filter { $0 !== russian.trip }.allSatisfy { $0.currencyCode == "USD" })
         #expect(russian.trip.currencyCode == "EUR")
         #expect(russian.trip.name == "Поездка в Лиссабон")
     }
@@ -186,14 +187,23 @@ struct DemoDataTests {
         #expect(lists.renovation.color == .blue)
     }
 
-    @Test("Russian amounts are the English ones × 100: whole roubles")
-    func roundRoubles() throws {
-        let russian = try populate(.ru)
-        #expect(russian.renovation.summary.planned == 478_000)
-        #expect(russian.gifts.budget == 60_000)
-        let prices = russian.all.filter { $0 !== russian.trip }.flatMap(\.allItems).compactMap(\.price)
-        #expect(!prices.isEmpty)
-        #expect(prices.allSatisfy { Decimal(NSDecimalNumber(decimal: $0).intValue) == $0 })
+    @Test("Russian amounts are the English ones: same currencies, budgets and totals")
+    func russianMatchesEnglish() throws {
+        let english = try populate(.en)
+        let russianContainer = try Persistence.makeInMemoryContainer()
+        let russian = try DemoData.populate(russianContainer.mainContext, language: .ru)
+        for (en, ru) in zip(english.all, russian.all) {
+            #expect(ru.currencyCode == en.currencyCode, "\(ru.name)")
+            #expect(ru.budget == en.budget, "\(ru.name)")
+            #expect(ru.summary.planned == en.summary.planned, "\(ru.name)")
+            #expect(ru.summary.bought == en.summary.bought, "\(ru.name)")
+            #expect(ru.allItems.compactMap(\.price).sorted() == en.allItems.compactMap(\.price).sorted(), "\(ru.name)")
+        }
+        // The frames' story: $280 over, $58 to spare.
+        #expect(russian.renovation.summary.planned == 4_780)
+        #expect(russian.renovation.budget == 4_500)
+        #expect(russian.gifts.summary.budgetLeft == 58)
+        #expect(!russian.all.contains { $0.currencyCode == "RUB" })
     }
 
     @Test("The launch language picks the set")
