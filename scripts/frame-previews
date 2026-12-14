@@ -1,0 +1,695 @@
+#!/usr/bin/env -S swift -O
+//
+//  frame-previews — the final App Preview videos (spec 18 §3.2–3.4, §3.8).
+//
+//  Turns each raw take of scripts/capture-previews (AppStore/previews/raw/<locale>/<video>.mov,
+//  with its event log <video>.jsonl and start time <video>.start) into the App Store file:
+//  886 × 1920 portrait, H.264 ~11 Mbps, 30 fps constant, with a silent stereo AAC track (256 kbps,
+//  48 kHz; written as .m4a with AVAudioFile and muxed in without re-encoding). The recording is scaled into the plum background of the screenshots with rounded
+//  corners and a soft shadow (no device frame), the caption sits in the band above it, each tap
+//  gets a soft white touch hotspot, and parts are joined with dissolves. Also writes the poster
+//  frame (<video>-poster.png) and posters.txt with its time. AVFoundation + CoreGraphics only:
+//  no external tools, nothing is uploaded anywhere.
+//
+//  The edit, from AppStore/metadata/<locale>/previews.json, per video:
+//  - "segments": [[fromMark, toMark], …] — parts of the take, joined by a 0.6 s dissolve;
+//  - "maxStill": every stretch where the screen doesn't change (XCUITest waiting between steps)
+//    is shortened to this many seconds; after a `hold` event of the take the longest still
+//    before the next event keeps the hold's length, and after a `trim` event every still before
+//    the next event is cut to it (the extension's blank sheet while it loads). Frames in such a stretch are identical, so the cut is invisible; nothing is
+//    sped up;
+//  - "captions": [{ "text", "from": mark }] — each shows until the next one (or the end);
+//  - "poster": { "mark", "offset" } — the poster frame's time, from that mark;
+//  - the end dissolves into the opening frame, so the autoplay loop doesn't jump (SM-25).
+//
+//  Usage (from the repo root):
+//    scripts/frame-previews [--locales en-US,ru] [--videos A,B] [--strip <folder>]
+//  --strip  also writes <folder>/<locale>-<video>.png, a frame every 2 s of the final file
+//
+import AVFoundation
+import AppKit
+import CoreMedia
+import VideoToolbox
+
+// MARK: - Options
+
+var locales = ["en-US", "ru"]
+var videoIDs: Set<String>? = nil
+var stripFolder: String? = nil
+var arguments = Array(CommandLine.arguments.dropFirst())
+while !arguments.isEmpty {
+    let flag = arguments.removeFirst()
+    guard let value = arguments.first else { fatalError("\(flag) needs a value") }
+    arguments.removeFirst()
+    switch flag {
+    case "--locales": locales = value.split(separator: ",").map(String.init)
+    case "--videos": videoIDs = Set(value.split(separator: ",").map(String.init))
+    case "--strip": stripFolder = value
+    default: fatalError("Unknown option \(flag)")
+    }
+}
+
+let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+
+// MARK: - Layout (output pixels, y from the top)
+
+let canvas = CGSize(width: 886, height: 1920)
+let fps: Int32 = 30
+/// The footage: 1320 × 2868 scaled to 736 wide, equal side and bottom margins (75 px).
+let footage = CGRect(x: 75, y: 246, width: 736, height: 736 * 2868 / 1320)
+let footageRadius: CGFloat = 100
+/// The caption band above the footage.
+let band = CGRect(x: 40, y: 0, width: canvas.width - 80, height: footage.minY)
+let captionSize: CGFloat = 66
+let captionFade = 0.3
+let segmentDissolve = 0.6
+let loopDissolve = 0.8
+/// The opening frame is held this long at the very end, after the loop dissolve.
+let loopHold = 0.3
+let hotspotDuration = 0.45
+
+// MARK: - Metadata
+
+struct Caption: Decodable { let text: String; let from: String }
+struct Poster: Decodable { let mark: String; let offset: Double }
+struct VideoSpec: Decodable {
+    let id: String
+    let output: String
+    let maxStill: Double
+    let segments: [[String]]
+    let captions: [Caption]
+    let poster: Poster
+}
+struct PreviewsFile: Decodable { let videos: [VideoSpec] }
+
+struct Event: Decodable {
+    let t: Double
+    let mark: String?
+    let tap: [Double]?
+    let hold: Double?
+    let trim: Double?
+}
+
+// MARK: - Drawing helpers
+
+func color(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
+    CGColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
+}
+
+let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
+
+func makeContext(_ size: CGSize, alpha: Bool) -> CGContext {
+    CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+              space: sRGB, bitmapInfo: alpha ? CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+                                             : CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
+}
+
+/// A rect given with y from the top, in CoreGraphics' bottom-up coordinates.
+func flipped(_ rect: CGRect) -> CGRect {
+    CGRect(x: rect.minX, y: canvas.height - rect.maxY, width: rect.width, height: rect.height)
+}
+
+/// The plum gradient of the screenshots (frame-screenshots), with the footage's shadow on it.
+func makeBackground() -> CGImage {
+    let context = makeContext(canvas, alpha: false)
+    let gradient = CGGradient(colorsSpace: sRGB, colors: [color(0x8E3BC4), color(0x5E2386)] as CFArray, locations: [0, 1])!
+    context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: canvas.height), end: CGPoint(x: canvas.width * 0.3, y: 0),
+                               options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    context.saveGState()
+    context.setShadow(offset: CGSize(width: 0, height: -14), blur: 60, color: color(0x1A0730, 0.5))
+    context.setFillColor(color(0x000000))
+    context.addPath(CGPath(roundedRect: flipped(footage), cornerWidth: footageRadius, cornerHeight: footageRadius, transform: nil))
+    context.fillPath()
+    context.restoreGState()
+    return context.makeImage()!
+}
+
+func roundedFont(size: CGFloat, weight: NSFont.Weight) -> NSFont {
+    let base = NSFont.systemFont(ofSize: size, weight: weight)
+    guard let rounded = base.fontDescriptor.withDesign(.rounded) else { return base }
+    return NSFont(descriptor: rounded, size: size) ?? base
+}
+
+func attributed(_ text: String, font: NSFont) -> NSAttributedString {
+    let paragraph = NSMutableParagraphStyle()
+    paragraph.alignment = .center
+    paragraph.lineHeightMultiple = 0.95
+    let shadow = NSShadow()
+    shadow.shadowColor = NSColor(calibratedRed: 0.1, green: 0.03, blue: 0.19, alpha: 0.35)
+    shadow.shadowBlurRadius = 10
+    shadow.shadowOffset = NSSize(width: 0, height: -3)
+    return NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.white,
+                                                          .paragraphStyle: paragraph, .shadow: shadow])
+}
+
+/// One line when it fits, otherwise two lines split where they are most even (as frame-screenshots;
+/// RU captions keep a one-letter preposition with the next word by a no-break space).
+func balancedLines(_ text: String, font: NSFont, maxWidth: CGFloat) -> String {
+    func width(_ string: String) -> CGFloat { attributed(string, font: font).size().width }
+    if width(text) <= maxWidth { return text }
+    let words = text.split(separator: " ").map(String.init)
+    guard words.count > 1 else { return text }
+    var best = text
+    var bestWidth = CGFloat.infinity
+    for split in 1..<words.count {
+        let first = words[..<split].joined(separator: " ")
+        let second = words[split...].joined(separator: " ")
+        let widest = max(width(first), width(second))
+        if widest < bestWidth {
+            bestWidth = widest
+            best = first + "\n" + second
+        }
+    }
+    return best
+}
+
+/// The caption, centred in the band, on a transparent canvas-sized image.
+func makeCaption(_ text: String) -> CGImage {
+    let context = makeContext(canvas, alpha: true)
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+    let font = roundedFont(size: captionSize, weight: .bold)
+    let string = attributed(balancedLines(text, font: font, maxWidth: band.width), font: font)
+    let bounds = string.boundingRect(with: CGSize(width: band.width, height: .greatestFiniteMagnitude),
+                                     options: [.usesLineFragmentOrigin, .usesFontLeading])
+    let height = ceil(bounds.height)
+    // A little below the band's middle: the band's top is the screen edge.
+    let top = band.minY + (band.height - height) / 2 + 8
+    string.draw(with: flipped(CGRect(x: band.minX, y: top, width: band.width, height: height)),
+                options: [.usesLineFragmentOrigin, .usesFontLeading])
+    NSGraphicsContext.restoreGraphicsState()
+    return context.makeImage()!
+}
+
+// MARK: - Reading the take
+
+func sourceImage(_ buffer: CVPixelBuffer) -> CGImage {
+    var image: CGImage?
+    VTCreateCGImageFromCVPixelBuffer(buffer, options: nil, imageOut: &image)
+    return image!
+}
+
+/// Reads the take forward from a time, returning the frame shown at each later time asked for.
+final class FrameCursor {
+    private let reader: AVAssetReader
+    private let output: AVAssetReaderTrackOutput
+    private var current: (time: Double, image: CGImage)?
+    private var next: (time: Double, buffer: CMSampleBuffer)?
+
+    init(asset: AVAsset, track: AVAssetTrack, from start: Double) throws {
+        reader = try AVAssetReader(asset: asset)
+        reader.timeRange = CMTimeRange(start: CMTime(seconds: max(0, start - 1), preferredTimescale: 600), duration: .positiveInfinity)
+        output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+        reader.add(output)
+        reader.startReading()
+    }
+
+    private func readNext() -> (time: Double, buffer: CMSampleBuffer)? {
+        while let sample = output.copyNextSampleBuffer() {
+            if CMSampleBufferGetImageBuffer(sample) != nil {
+                return (CMSampleBufferGetPresentationTimeStamp(sample).seconds, sample)
+            }
+        }
+        return nil
+    }
+
+    /// The last frame at or before `time`.
+    func frame(at time: Double) -> CGImage {
+        if next == nil { next = readNext() }
+        while let candidate = next, candidate.time <= time + 0.0005 || current == nil {
+            current = (candidate.time, sourceImage(CMSampleBufferGetImageBuffer(candidate.buffer)!))
+            next = readNext()
+        }
+        return current!.image
+    }
+}
+
+/// Every frame's time and whether the screen changed against the frame before (more than a
+/// blinking text cursor: ≥ 40 pixels of a 1/6-size grey copy).
+func analyseMotion(asset: AVAsset, track: AVAssetTrack) throws -> [(time: Double, moved: Bool)] {
+    let reader = try AVAssetReader(asset: asset)
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        kCVPixelBufferWidthKey as String: 220, kCVPixelBufferHeightKey as String: 478])
+    reader.add(output)
+    reader.startReading()
+    var result: [(Double, Bool)] = []
+    var previous: [UInt8] = []
+    while let sample = output.copyNextSampleBuffer() {
+        guard let buffer = CMSampleBufferGetImageBuffer(sample) else { continue }
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
+        let step = max(1, width / 220)
+        let row = CVPixelBufferGetBytesPerRow(buffer)
+        let base = CVPixelBufferGetBaseAddress(buffer)!.assumingMemoryBound(to: UInt8.self)
+        var grey: [UInt8] = []
+        grey.reserveCapacity((width / step + 1) * (height / step + 1))
+        var y = 0
+        while y < height {
+            var x = 0
+            while x < width {
+                let p = base + y * row + x * 4
+                grey.append(UInt8((Int(p[0]) + 2 * Int(p[1]) + Int(p[2])) / 4))
+                x += step
+            }
+            y += step
+        }
+        CVPixelBufferUnlockBaseAddress(buffer, .readOnly)
+        var changed = 0
+        if previous.count == grey.count {
+            for i in 0..<grey.count where abs(Int(grey[i]) - Int(previous[i])) > 20 { changed += 1 }
+        } else {
+            changed = Int.max
+        }
+        result.append((CMSampleBufferGetPresentationTimeStamp(sample).seconds, changed >= 40))
+        previous = grey
+    }
+    return result
+}
+
+/// A pause the take asked for: `hold` (keep `seconds`) or `trim` (cut to `seconds`), valid from
+/// its event to the take's next event.
+struct Pause { let time: Double; let until: Double; let seconds: Double }
+
+/// Source time ranges kept from one segment: every still stretch (from one change of the screen
+/// to the next) is cut down to its allowance: `maxStill`; for a hold, its length, given to the
+/// longest still in its window (not a short stop inside an animation); for a trim, its length,
+/// for every still in its window.
+func keptRanges(from start: Double, to end: Double, motion: [(time: Double, moved: Bool)],
+                holds: [Pause], trims: [Pause], maxStill: Double) -> [(Double, Double)] {
+    let changes = [start] + motion.filter { $0.moved && $0.time > start && $0.time < end }.map(\.time) + [end]
+    let runs = Array(zip(changes, changes.dropFirst()))
+    var allowed = runs.map { _ in maxStill }
+    for hold in holds {
+        // Stills overlapping the window: the screen may have settled before the event.
+        let inWindow = runs.indices.filter { runs[$0].1 > hold.time + 0.05 && runs[$0].0 < hold.until }
+        if let longest = inWindow.max(by: { runs[$0].1 - runs[$0].0 < runs[$1].1 - runs[$1].0 }) {
+            allowed[longest] = max(maxStill, hold.seconds)
+        }
+    }
+    for trim in trims {
+        for index in runs.indices where runs[index].0 >= trim.time - 0.05 && runs[index].0 < trim.until {
+            allowed[index] = trim.seconds
+        }
+    }
+    var ranges: [(Double, Double)] = []
+    var keepFrom = start
+    for (index, (runStart, runEnd)) in runs.enumerated() where runEnd - runStart > allowed[index] + 0.05 {
+        ranges.append((keepFrom, runStart + allowed[index]))
+        keepFrom = runEnd - 1.0 / 60
+    }
+    ranges.append((keepFrom, end))
+    return ranges.filter { $0.1 - $0.0 > 0.001 }
+}
+
+// MARK: - Timeline
+
+/// One output stretch: a source range of a segment, placed at an output time.
+struct Piece { let segment: Int; let source: Double; let output: Double; let duration: Double }
+
+struct Timeline {
+    var pieces: [Piece] = []
+    /// Output start and end of each segment.
+    var segmentSpans: [(Double, Double)] = []
+    var duration = 0.0
+
+    /// The output time of a source time within a segment (a cut-out time maps to the cut).
+    func output(forSource time: Double, segment: Int) -> Double? {
+        let own = pieces.filter { $0.segment == segment }
+        guard let first = own.first, time >= first.source - 0.001 else { return nil }
+        for piece in own {
+            if time < piece.source { return piece.output }
+            if time <= piece.source + piece.duration { return piece.output + (time - piece.source) }
+        }
+        return nil
+    }
+
+    func output(forSource time: Double) -> Double? {
+        for segment in segmentSpans.indices {
+            if let value = output(forSource: time, segment: segment) {
+                let span = segmentSpans[segment]
+                if value <= span.1 + 0.001 { return value }
+            }
+        }
+        return nil
+    }
+
+    /// (segment, source time) pairs shown at an output time, with their opacity.
+    func sources(at time: Double) -> [(segment: Int, source: Double, alpha: Double)] {
+        var result: [(Int, Double, Double)] = []
+        for (segment, span) in segmentSpans.enumerated() where time >= span.0 - 0.0001 && time < span.1 + 0.0001 {
+            guard let piece = pieces.last(where: { $0.segment == segment && $0.output <= time + 0.0001 }) else { continue }
+            let source = piece.source + min(time - piece.output, piece.duration)
+            var alpha = 1.0
+            if segment > 0, time < span.0 + segmentDissolve { alpha = (time - span.0) / segmentDissolve }
+            result.append((segment, source, alpha))
+        }
+        return result
+    }
+}
+
+// MARK: - Writing
+
+/// A silent stereo AAC track (256 kbps, 48 kHz) of `seconds`, as an .m4a file.
+func writeSilence(seconds: Double, to url: URL) throws {
+    try? FileManager.default.removeItem(at: url)
+    let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!
+    let file = try AVAudioFile(forWriting: url, settings: [
+        AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 2,
+        AVEncoderBitRateKey: 256_000, AVEncoderBitRateStrategyKey: AVAudioBitRateStrategy_Constant],
+        commonFormat: .pcmFormatFloat32, interleaved: false)
+    var left = AVAudioFrameCount(seconds * 48_000)
+    while left > 0 {
+        let count = min(left, 48_000)
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count)!
+        buffer.frameLength = count // zero-filled
+        try file.write(from: buffer)
+        left -= count
+    }
+}
+
+/// The video and the silent audio in one .mp4, without re-encoding either.
+func mux(video: URL, audio: URL, duration: CMTime, to target: URL) async throws {
+    let composition = AVMutableComposition()
+    let range = CMTimeRange(start: .zero, duration: duration)
+    let videoAsset = AVURLAsset(url: video), audioAsset = AVURLAsset(url: audio)
+    let videoTrack = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
+    try videoTrack.insertTimeRange(range, of: try await videoAsset.loadTracks(withMediaType: .video)[0], at: .zero)
+    let audioSource = try await audioAsset.loadTracks(withMediaType: .audio)[0]
+    let audioDuration = try await audioSource.load(.timeRange).duration
+    let audioTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)!
+    try audioTrack.insertTimeRange(CMTimeRange(start: .zero, duration: CMTimeMinimum(duration, audioDuration)),
+                                   of: audioSource, at: .zero)
+    try? FileManager.default.removeItem(at: target)
+    let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough)!
+    try await export.export(to: target, as: .mp4)
+}
+
+func savePNG(_ image: CGImage, to url: URL) throws {
+    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let destination = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil)!
+    CGImageDestinationAddImage(destination, image, nil)
+    guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
+}
+
+func waitUntilReady(_ input: AVAssetWriterInput, of writer: AVAssetWriter) {
+    while !input.isReadyForMoreMediaData {
+        if writer.status == .failed { fatalError("Writing failed: \(writer.error.map { "\($0)" } ?? "?")") }
+        // Not Thread.sleep: the writer reports readiness through the main run loop, which this
+        // script (top-level code, on the main thread) must keep turning.
+        RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.002))
+    }
+}
+
+// MARK: - One video
+
+let background = makeBackground()
+
+func render(spec: VideoSpec, locale: String) async throws {
+    let raw = root.appending(path: "AppStore/previews/raw/\(locale)")
+    let movie = raw.appending(path: "\(spec.id).mov")
+    guard FileManager.default.fileExists(atPath: movie.path) else {
+        print("skip \(locale)/\(spec.id): no \(movie.path); run scripts/capture-previews")
+        return
+    }
+    let startText = try String(contentsOf: raw.appending(path: "\(spec.id).start"), encoding: .utf8)
+    let recordingStart = Double(startText.trimmingCharacters(in: .whitespacesAndNewlines))!
+    let events = try String(contentsOf: raw.appending(path: "\(spec.id).jsonl"), encoding: .utf8)
+        .split(separator: "\n").map { try JSONDecoder().decode(Event.self, from: Data($0.utf8)) }
+    func source(_ event: Event) -> Double { event.t - recordingStart }
+    var marks: [String: Double] = [:]
+    for event in events { if let mark = event.mark { marks[mark] = source(event) } }
+    func mark(_ name: String) -> Double {
+        guard let time = marks[name] else { fatalError("\(locale)/\(spec.id): no mark \(name) in the take") }
+        return time
+    }
+    // Holds and trims last until the take's next event.
+    func pauses(_ value: KeyPath<Event, Double?>) -> [Pause] {
+        events.enumerated().compactMap { index, event in
+            guard let seconds = event[keyPath: value] else { return nil }
+            let next = events[(index + 1)...].first.map(source) ?? .infinity
+            return Pause(time: source(event), until: next, seconds: seconds)
+        }
+    }
+    let holds = pauses(\.hold)
+    let trims = pauses(\.trim)
+
+    let asset = AVURLAsset(url: movie)
+    guard let track = try await asset.loadTracks(withMediaType: .video).first else { fatalError("no video in \(movie.path)") }
+    let motion = try analyseMotion(asset: asset, track: track)
+
+    // The timeline: segments with their still stretches shortened, joined by dissolves.
+    var timeline = Timeline()
+    var outputTime = 0.0
+    for (index, pair) in spec.segments.enumerated() {
+        let start = mark(pair[0]), end = mark(pair[1])
+        if index > 0 { outputTime -= segmentDissolve }
+        let spanStart = outputTime
+        for range in keptRanges(from: start, to: end, motion: motion, holds: holds, trims: trims,
+                                maxStill: spec.maxStill) {
+            timeline.pieces.append(Piece(segment: index, source: range.0, output: outputTime, duration: range.1 - range.0))
+            outputTime += range.1 - range.0
+        }
+        timeline.segmentSpans.append((spanStart, outputTime))
+    }
+    // The loop: the last loopDissolve seconds dissolve into the opening frame, which then holds.
+    let loopStart = outputTime - loopDissolve
+    timeline.duration = outputTime + loopHold
+    let frameCount = Int((timeline.duration * Double(fps)).rounded(.down))
+    let duration = Double(frameCount) / Double(fps)
+
+    // Captions at their marks' output times.
+    let captionImages = spec.captions.map { makeCaption($0.text) }
+    let captionStarts = spec.captions.map { timeline.output(forSource: mark($0.from)) ?? 0 }
+    // Taps: at the first change after the logged time (the logged time is just before XCUITest
+    // waits for the app to settle and touches), a little before the reaction.
+    let taps: [(time: Double, point: CGPoint)] = events.compactMap { event in
+        guard let tap = event.tap else { return nil }
+        let logged = source(event)
+        let reaction = motion.first { $0.moved && $0.time > logged && $0.time < logged + 2 }?.time ?? logged
+        guard let time = timeline.output(forSource: max(logged, reaction - 0.12)) else { return nil }
+        return (time, CGPoint(x: tap[0], y: tap[1]))
+    }
+
+    let cursors = try spec.segments.indices.map { index in
+        try FrameCursor(asset: asset, track: track, from: timeline.pieces.first { $0.segment == index }!.source)
+    }
+
+    func caption(at time: Double) -> [(CGImage, Double)] {
+        var layers: [(CGImage, Double)] = []
+        for index in captionImages.indices {
+            let start = captionStarts[index]
+            let end = index + 1 < captionStarts.count ? captionStarts[index + 1] : duration
+            let fadeIn = index == 0 ? 1.0 : min(1, max(0, (time - start) / captionFade))
+            let fadeOut = index + 1 < captionStarts.count ? min(1, max(0, (end + captionFade - time) / captionFade)) : 1.0
+            if time >= start - 0.0001, time < end + captionFade {
+                // Crossfade: the next caption fades in while this one fades out.
+                let alpha = time < end ? fadeIn : fadeOut
+                if alpha > 0 { layers.append((captionImages[index], alpha)) }
+            }
+        }
+        return layers
+    }
+
+    func drawFrame(at time: Double, into context: CGContext, footageOverride: CGImage? = nil) {
+        context.draw(background, in: CGRect(origin: .zero, size: canvas))
+        context.saveGState()
+        context.addPath(CGPath(roundedRect: flipped(footage), cornerWidth: footageRadius, cornerHeight: footageRadius, transform: nil))
+        context.clip()
+        context.interpolationQuality = .high
+        if let footageOverride {
+            context.draw(footageOverride, in: flipped(footage))
+        } else {
+            for layer in timeline.sources(at: time) {
+                context.setAlpha(CGFloat(layer.alpha))
+                context.draw(cursors[layer.segment].frame(at: layer.source), in: flipped(footage))
+            }
+            context.setAlpha(1)
+        }
+        // Touch hotspots, like iOS's own touch indicator: a translucent grey disc with a white
+        // ring (readable on white rows and on dark UI) that pops and fades in ~0.45 s.
+        for tap in taps where time >= tap.time && time < tap.time + hotspotDuration {
+            let progress = (time - tap.time) / hotspotDuration
+            let fade = CGFloat(progress < 0.55 ? 1 : 1 - (progress - 0.55) / 0.45)
+            let radius = 36 * (0.8 + 0.25 * min(1, progress * 2.5))
+            let center = CGPoint(x: footage.minX + footage.width * tap.point.x, y: footage.minY + footage.height * tap.point.y)
+            let rect = flipped(CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+            context.setFillColor(color(0x3C3C43, 0.30 * fade))
+            context.fillEllipse(in: rect)
+            context.setStrokeColor(color(0xFFFFFF, 0.95 * fade))
+            context.setLineWidth(3.5)
+            context.strokeEllipse(in: rect.insetBy(dx: 1.75, dy: 1.75))
+            context.setStrokeColor(color(0x000000, 0.22 * fade))
+            context.setLineWidth(1.5)
+            context.strokeEllipse(in: rect.insetBy(dx: -0.75, dy: -0.75))
+        }
+        context.restoreGState()
+        for (image, alpha) in caption(at: time) {
+            context.setAlpha(CGFloat(alpha))
+            context.draw(image, in: CGRect(origin: .zero, size: canvas))
+            context.setAlpha(1)
+        }
+    }
+
+    // The opening frame, for the loop dissolve.
+    let openingContext = makeContext(canvas, alpha: false)
+    let openingCursor = try FrameCursor(asset: asset, track: track, from: timeline.pieces[0].source)
+    drawFrame(at: 0, into: openingContext, footageOverride: openingCursor.frame(at: timeline.pieces[0].source))
+    let opening = openingContext.makeImage()!
+
+    // The writer.
+    let folder = root.appending(path: "AppStore/previews/\(locale)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let target = folder.appending(path: "\(spec.output).mp4")
+    try? FileManager.default.removeItem(at: target)
+    let videoOnly = FileManager.default.temporaryDirectory.appending(path: "\(locale)-\(spec.output)-video.mp4")
+    let silence = FileManager.default.temporaryDirectory.appending(path: "\(locale)-\(spec.output)-silence.m4a")
+    try? FileManager.default.removeItem(at: videoOnly)
+    let writer = try AVAssetWriter(outputURL: videoOnly, fileType: .mp4)
+    let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: [
+        AVVideoCodecKey: AVVideoCodecType.h264,
+        AVVideoWidthKey: Int(canvas.width), AVVideoHeightKey: Int(canvas.height),
+        AVVideoColorPropertiesKey: [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                                    AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                                    AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2],
+        AVVideoCompressionPropertiesKey: [
+            AVVideoAverageBitRateKey: 11_000_000,
+            AVVideoProfileLevelKey: AVVideoProfileLevelH264High40,
+            AVVideoExpectedSourceFrameRateKey: Int(fps),
+            AVVideoMaxKeyFrameIntervalKey: Int(fps),
+            AVVideoAllowFrameReorderingKey: true,
+        ],
+    ])
+    videoInput.expectsMediaDataInRealTime = false
+    let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: videoInput, sourcePixelBufferAttributes: [
+        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        kCVPixelBufferWidthKey as String: Int(canvas.width), kCVPixelBufferHeightKey as String: Int(canvas.height)])
+    writer.add(videoInput)
+    guard writer.startWriting() else { throw writer.error! }
+    writer.startSession(atSourceTime: .zero)
+
+    var posterImage: CGImage?
+    let posterTime = (timeline.output(forSource: mark(spec.poster.mark)) ?? 0) + spec.poster.offset
+    let posterFrame = Int((posterTime * Double(fps)).rounded())
+    for index in 0..<frameCount {
+        let time = Double(index) / Double(fps)
+        waitUntilReady(videoInput, of: writer)
+        var buffer: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, adaptor.pixelBufferPool!, &buffer)
+        CVPixelBufferLockBaseAddress(buffer!, [])
+        let context = CGContext(data: CVPixelBufferGetBaseAddress(buffer!), width: Int(canvas.width), height: Int(canvas.height),
+                                bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer!), space: sRGB,
+                                bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
+        if index == 0 {
+            context.draw(opening, in: CGRect(origin: .zero, size: canvas))
+        } else {
+            drawFrame(at: min(time, outputTime - 1.0 / Double(fps)), into: context)
+            if time >= loopStart {
+                context.setAlpha(CGFloat(min(1, (time - loopStart) / loopDissolve)))
+                context.draw(opening, in: CGRect(origin: .zero, size: canvas))
+                context.setAlpha(1)
+            }
+        }
+        if index == posterFrame { posterImage = context.makeImage() }
+        CVPixelBufferUnlockBaseAddress(buffer!, [])
+        adaptor.append(buffer!, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: fps))
+    }
+    videoInput.markAsFinished()
+
+    writer.endSession(atSourceTime: CMTime(value: CMTimeValue(frameCount), timescale: fps))
+    await writer.finishWriting()
+    guard writer.status == .completed else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+    let length = CMTime(value: CMTimeValue(frameCount), timescale: fps)
+    try writeSilence(seconds: duration + 0.2, to: silence)
+    try await mux(video: videoOnly, audio: silence, duration: length, to: target)
+    try? FileManager.default.removeItem(at: videoOnly)
+    try? FileManager.default.removeItem(at: silence)
+
+    if let posterImage {
+        try savePNG(posterImage, to: folder.appending(path: "\(spec.output)-poster.png"))
+    }
+    let note = String(format: "%@.mp4  poster frame at %.1f s (%@-poster.png)\n", spec.output, posterTime, spec.output)
+    try writePosterNote(note, file: spec.output, in: folder)
+    try await report(target)
+    if let stripFolder {
+        try await writeStrip(of: target, to: URL(fileURLWithPath: stripFolder, relativeTo: root).appending(path: "\(locale)-\(spec.id).png"))
+    }
+}
+
+/// posters.txt: one line per video, kept across runs of a single video (SM-26).
+func writePosterNote(_ line: String, file: String, in folder: URL) throws {
+    let url = folder.appending(path: "posters.txt")
+    var lines = ((try? String(contentsOf: url, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+        .filter { !$0.hasPrefix(file + ".mp4") }
+    lines.append(line.trimmingCharacters(in: .newlines))
+    try (lines.sorted().joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
+}
+
+/// What App Store Connect checks: size, frame rate, length, codecs, audio channels.
+func report(_ url: URL) async throws {
+    let asset = AVURLAsset(url: url)
+    let duration = try await asset.load(.duration).seconds
+    let video = try await asset.loadTracks(withMediaType: .video).first!
+    let size = try await video.load(.naturalSize)
+    let rate = try await video.load(.nominalFrameRate)
+    let videoFormat = try await video.load(.formatDescriptions).first!
+    let audio = try await asset.loadTracks(withMediaType: .audio).first
+    var audioText = "no audio"
+    if let audio, let format = try await audio.load(.formatDescriptions).first,
+       let description = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee {
+        let codec = description.mFormatID == kAudioFormatMPEG4AAC ? "AAC" : "\(description.mFormatID)"
+        let bitrate = try await audio.load(.estimatedDataRate)
+        audioText = "\(codec) \(description.mChannelsPerFrame) ch \(Int(description.mSampleRate)) Hz ~\(Int(bitrate / 1000)) kbps"
+    }
+    let codec = CMFormatDescriptionGetMediaSubType(videoFormat) == kCMVideoCodecType_H264 ? "H.264" : "other codec"
+    let bytes = (try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
+    print(String(format: "%@: %d×%d %@ %.2f fps, %.2f s, %@, %.1f MB", url.path, Int(size.width), Int(size.height),
+                 codec, rate, duration, audioText, Double(bytes) / 1_000_000))
+}
+
+/// A frame every 2 s of the final file, side by side, for review.
+func writeStrip(of url: URL, to target: URL) async throws {
+    let asset = AVURLAsset(url: url)
+    let duration = try await asset.load(.duration).seconds
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.requestedTimeToleranceBefore = .zero
+    generator.requestedTimeToleranceAfter = .zero
+    var times: [Double] = Array(stride(from: 0.0, to: duration, by: 2.0))
+    times.append(duration - 0.05)
+    var images: [(Double, CGImage)] = []
+    for time in times {
+        images.append((time, try await generator.image(at: CMTime(seconds: time, preferredTimescale: 600)).image))
+    }
+    let cell = CGSize(width: 295, height: 640), gap: CGFloat = 14, label: CGFloat = 30
+    let columns = min(images.count, 8), rows = (images.count + columns - 1) / columns
+    let size = CGSize(width: CGFloat(columns) * (cell.width + gap) + gap, height: CGFloat(rows) * (cell.height + gap + label) + gap)
+    let context = makeContext(size, alpha: false)
+    context.setFillColor(color(0xF2F2F5))
+    context.fill(CGRect(origin: .zero, size: size))
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+    for (index, (time, image)) in images.enumerated() {
+        let x = gap + CGFloat(index % columns) * (cell.width + gap)
+        let y = size.height - CGFloat(index / columns + 1) * (cell.height + gap + label)
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: x, y: y, width: cell.width, height: cell.height))
+        NSAttributedString(string: String(format: "%.1f s", time), attributes: [.font: NSFont.boldSystemFont(ofSize: 20)])
+            .draw(at: CGPoint(x: x, y: y + cell.height + 5))
+    }
+    NSGraphicsContext.restoreGraphicsState()
+    try savePNG(context.makeImage()!, to: target)
+    print("strip: \(target.path)")
+}
+
+// MARK: - Main
+
+for locale in locales {
+    let file = root.appending(path: "AppStore/metadata/\(locale)/previews.json")
+    guard let data = try? Data(contentsOf: file) else { fatalError("Can't read \(file.path)") }
+    let previews = try JSONDecoder().decode(PreviewsFile.self, from: data)
+    for spec in previews.videos where videoIDs?.contains(spec.id) ?? true {
+        try await render(spec: spec, locale: locale)
+    }
+}

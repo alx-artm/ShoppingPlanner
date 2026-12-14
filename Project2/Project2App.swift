@@ -277,7 +277,12 @@ struct AppEnvironment {
     static func makeWithDemoDataOnDisk(location: StoreLocation) throws -> AppEnvironment {
         let environment = try make(location: location, syncs: false)
         let pictures = LaunchConfiguration.demoPicturesDirectory.map(DemoData.loadPictures(from:)) ?? [:]
-        try DemoData.populateIfEmpty(environment.container.mainContext, language: .forLaunch(), pictures: pictures)
+        if try DemoData.populateIfEmpty(environment.container.mainContext, language: .forLaunch(), pictures: pictures) {
+            // Video A (§3.3): the real Share Extension preselects Kitchen Renovation → Furniture
+            // as the "last used" list, as after one earlier share, with no throwaway take.
+            ShareDefaults(defaults: SharedDefaults.appGroup)
+                .recordSave(listID: DemoData.renovationListID, groupID: DemoData.furnitureGroupID)
+        }
         return environment
     }
     #endif
