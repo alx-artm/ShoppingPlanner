@@ -7,6 +7,7 @@ Purchase planner with budget control: lists → groups → items (price × quant
 - Product docs (local only, git-ignored): `docs/product/ROADMAP.md` (milestones M0–M8), `docs/product/specs/` (numbered acceptance criteria), `docs/design/UX_REVIEW.md`.
 - Apple team: free Personal Team `X9MAKYZ36V` — CloudKit, App Groups and App Store release need the paid Developer Program (required from M6).
 - Git: one branch per milestone/fix, PRs into `main`; never push or merge without the owner's request.
+- No AI attribution: commit messages have no `Co-Authored-By: Claude` trailer, and PR descriptions have no "Generated with Claude Code" line (owner decision 2026-12-10).
 
 ## Team (subagents in `.claude/agents/`)
 - `product-manager` — vision, research, prioritization, specs with acceptance criteria. No code.
