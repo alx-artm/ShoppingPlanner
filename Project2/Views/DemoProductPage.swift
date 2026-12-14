@@ -11,7 +11,8 @@
 import SwiftUI
 import UIKit
 
-/// The product shared in S3, in the launch language. No real brand: `nordhome.shop` is made up.
+/// The product shared in S3, in the launch language, $189 in both (no roubles in the store media,
+/// like `DemoData`). No real brand: `nordhome.shop` is made up.
 struct DemoProduct {
     let url: String
     let name: String
@@ -29,7 +30,7 @@ struct DemoProduct {
                         category: "Living room · Side tables", price: 189, currencyCode: "USD")
         case .ru:
             DemoProduct(url: "https://nordhome.shop/p/oak-side-table", name: "Приставной столик из дуба",
-                        category: "Гостиная · Столики", price: 18_900, currencyCode: "RUB")
+                        category: "Гостиная · Столики", price: 189, currencyCode: "USD")
         }
     }
 

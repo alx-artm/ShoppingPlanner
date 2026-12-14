@@ -193,6 +193,15 @@ struct DemoDataTests {
         #expect(!russian.all.contains { $0.currencyCode == "RUB" })
     }
 
+    @Test("S3: the shared product costs $189 in the list's dollars, in both languages",
+          arguments: [DemoData.Language.en, .ru])
+    func shareProduct(language: DemoData.Language) throws {
+        let product = DemoProduct.forLanguage(language)
+        let renovation = try populate(language).renovation
+        #expect(product.price == 189)
+        #expect(product.currencyCode == renovation.currencyCode)
+    }
+
     @Test("The launch language picks the set")
     func language() {
         #expect(DemoData.Language.forLaunch(preferredLocalizations: ["ru"]) == .ru)
