@@ -36,6 +36,19 @@ struct DemoDataTests {
         #expect(try container.mainContext.fetchCount(FetchDescriptor<ListModel>()) == 7)
     }
 
+    @Test("-UITestsDemoDataNoArchive (S1, SM-04): no archived list left, the rest untouched")
+    func withoutArchive() throws {
+        let lists = try populate(.en)
+        try DemoData.removeArchived(lists, from: container.mainContext)
+        let remaining = try container.mainContext.fetch(FetchDescriptor<ListModel>())
+        let sections = HomeSections(lists: remaining, query: "")
+        #expect(sections.archivedCount == 0)
+        #expect(sections.pinned.map(\.uuid) == [lists.gifts, lists.renovation, lists.trip].map(\.uuid))
+        #expect(sections.others.map(\.uuid) == [lists.groceries, lists.moving, lists.school].map(\.uuid))
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<GroupModel>())
+            == remaining.reduce(0) { $0 + ($1.groups?.count ?? 0) })
+    }
+
     @Test("Currencies: US dollars, the trip in euros, in both languages (no roubles)")
     func currencies() throws {
         let english = try populate(.en)

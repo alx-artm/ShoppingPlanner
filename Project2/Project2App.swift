@@ -234,7 +234,10 @@ struct AppEnvironment {
             } else if LaunchConfiguration.wantsDemoData {
                 // App Store screenshots (spec 13 §5.4): their own lists, in the launch language.
                 let pictures = LaunchConfiguration.demoPicturesDirectory.map(DemoData.loadPictures(from:)) ?? [:]
-                try DemoData.populate(container.mainContext, language: .forLaunch(), pictures: pictures)
+                let lists = try DemoData.populate(container.mainContext, language: .forLaunch(), pictures: pictures)
+                if LaunchConfiguration.wantsDemoDataWithoutArchive {
+                    try DemoData.removeArchived(lists, from: container.mainContext)
+                }
             } else if !LaunchConfiguration.wantsEmptyStore {
                 let lists = try SeedData.populate(container.mainContext)
                 let extraGroups = LaunchConfiguration.alexExtraGroupNames
