@@ -1,0 +1,164 @@
+#!/bin/zsh
+#
+# capture-previews — the raw takes of the 1.1 App Preview videos (spec 18 §3.8, §4).
+#
+# For each language: a throwaway iPhone 17 Pro Max simulator (iOS 26.5 by default) in that
+# language, status bar 9:41 / full battery, then AppPreviewUITests plays each take while
+# `simctl io recordVideo` records the screen. Output per take, in AppStore/previews/raw/<locale>/
+# (git-ignored):  <video>.mov  the recording (1320 × 2868, H.264, variable frame rate)
+#                 <video>.jsonl  the take's events: storyboard marks and taps (wall-clock time)
+#                 <video>.start  the wall-clock time the recording started
+# Then: scripts/frame-previews
+#
+# Video A needs https://nordhome.shop: this script starts scripts/preview-site, trusts its CA in
+# the simulator and, for the takes only, sets a proxy auto-config (PAC) on this Mac's active
+# network service that sends nordhome.shop — and nothing else — to the local proxy. No sudo
+# (networksetup works for an admin user); the previous setting is restored on exit.
+#
+# Usage (from the repo root):
+#   scripts/capture-previews [--videos A,B] [--locales en,ru] [--runtime <runtime-id>]
+#
+set -euo pipefail
+
+ROOT=${0:A:h:h}
+cd "$ROOT"
+VIDEOS=(A B)
+LOCALES=(en ru)
+RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-26-5
+while (( $# )); do
+  case $1 in
+    --videos) VIDEOS=(${(s:,:)2}); shift 2 ;;
+    --locales) LOCALES=(${(s:,:)2}); shift 2 ;;
+    --runtime) RUNTIME=$2; shift 2 ;;
+    *) echo "Unknown option $1" >&2; exit 1 ;;
+  esac
+done
+
+WORK=${PREVIEW_WORK:-$(mktemp -d -t sumwise-previews)}
+mkdir -p "$WORK"
+DERIVED=${PREVIEW_DERIVED_DATA:-$WORK/dd}
+OUT=$ROOT/AppStore/previews/raw
+SERVICE=$(networksetup -listnetworkserviceorder | awk -v dev="$(route -n get default | awk '/interface:/ {print $2}')" \
+  -F'[(),:]' '/^\([0-9]+\)/ {name=$0; sub(/^\([0-9]+\) /, "", name)} $0 ~ "Device: " dev "\\)" {print name; exit}')
+PAC_URL=http://127.0.0.1:8888/proxy.pac
+CREATED=()
+SERVER_PID=
+PAC_SET=
+OLD_PAC_URL=$(networksetup -getautoproxyurl "$SERVICE" | sed -n 's/^URL: //p')
+OLD_PAC_ON=$(networksetup -getautoproxyurl "$SERVICE" | sed -n 's/^Enabled: //p')
+
+pac_off() {
+  [[ -n $PAC_SET ]] || return 0
+  if [[ $OLD_PAC_ON == Yes ]]; then
+    networksetup -setautoproxyurl "$SERVICE" "$OLD_PAC_URL"
+  else
+    networksetup -setautoproxystate "$SERVICE" off
+  fi
+  PAC_SET=
+}
+cleanup() {
+  pac_off
+  [[ -n $SERVER_PID ]] && kill $SERVER_PID 2>/dev/null || true
+  for udid in $CREATED; do xcrun simctl delete "$udid" 2>/dev/null || true; done
+  [[ -n ${PREVIEW_WORK:-} ]] || rm -rf "$WORK"
+}
+# Every function call below ends in `|| exit $?`: under `set -e`, zsh leaves a failing function
+# without running the EXIT trap, which would leave the proxy setting on. An explicit exit runs it.
+trap cleanup EXIT INT TERM
+
+# The status bar formats the time with the device's region: ru_RU's 24-hour clock shows "09:41",
+# so make_simulator turns on the 12-hour clock (no AM/PM in the status bar) for "9:41" (SM-23).
+# iPhone shows no date, so a plain time is enough.
+STATUS_TIME=9:41
+
+# One simulator per language (sets $udid); the system language matters too (Safari, the share
+# sheet, the keyboard). PREVIEW_SIM_<language> reuses an existing simulator instead.
+make_simulator() {
+  local language=$1 region=$2 keyboards=$3 reuse=PREVIEW_SIM_$1
+  if [[ -n ${(P)reuse:-} ]]; then
+    udid=${(P)reuse}
+  else
+    udid=$(xcrun simctl create "Previews $language" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max "$RUNTIME") || return 1
+    CREATED+=$udid
+  fi
+  xcrun simctl boot "$udid" 2>/dev/null || true
+  xcrun simctl bootstatus "$udid" -b >/dev/null || return 1
+  xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array "$language"
+  xcrun simctl spawn "$udid" defaults write -g AppleLocale -string "$region"
+  xcrun simctl spawn "$udid" defaults write -g AppleKeyboards -array ${(s: :)keyboards}
+  xcrun simctl spawn "$udid" defaults write -g AppleICUForce12HourTime -bool true
+  # No "slide to type" introduction over the first search.
+  xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool YES
+  xcrun simctl shutdown "$udid"
+  xcrun simctl boot "$udid"
+  xcrun simctl bootstatus "$udid" -b >/dev/null
+  xcrun simctl status_bar "$udid" override --time "$STATUS_TIME" --operatorName '' --dataNetwork wifi \
+    --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+}
+
+# Runs one AppPreviewUITests method with the take's environment.
+run_take() {
+  local udid=$1 take=$2 language=$3 method=$4 log=$5
+  TEST_RUNNER_PREVIEW_TAKE=$take TEST_RUNNER_PREVIEW_LANGUAGE=$language TEST_RUNNER_PREVIEW_LOG=$log \
+    xcodebuild test-without-building -project Project2.xcodeproj -scheme Project2 \
+      -destination "id=$udid" -derivedDataPath "$DERIVED" \
+      -only-testing:Project2UITests/AppPreviewUITests/$method \
+      -resultBundlePath "$WORK/$take-$language-$(date +%s).xcresult" -quiet
+}
+
+# Records the screen around one take.
+record_take() {
+  local udid=$1 video=$2 language=$3 locale=$4
+  local folder=$OUT/$locale
+  mkdir -p "$folder"
+  rm -f "$folder/$video.mov" "$folder/$video.jsonl" "$folder/$video.start"
+  local recorder_log=$WORK/recorder-$video-$language.log
+  xcrun simctl io "$udid" recordVideo --codec=h264 --force "$folder/$video.mov" 2>"$recorder_log" &
+  local recorder=$!
+  until grep -q "Recording started" "$recorder_log" 2>/dev/null; do sleep 0.05; done
+  python3 -c 'import time; print(time.time())' > "$folder/$video.start"
+  sleep 1
+  local result=0
+  run_take "$udid" "$video" "$language" "testVideo$video" "$folder/$video.jsonl" || result=$?
+  sleep 1
+  kill -INT $recorder
+  wait $recorder || true
+  (( result == 0 )) || { echo "Take $video ($language) failed" >&2; return $result; }
+  echo "$folder/$video.mov"
+}
+
+echo "== build"
+xcodebuild build-for-testing -project Project2.xcodeproj -scheme Project2 \
+  -destination "generic/platform=iOS Simulator" -derivedDataPath "$DERIVED" -quiet
+
+if (( ${VIDEOS[(Ie)A]} )); then
+  scripts/preview-site --certs "$WORK/certs" > "$WORK/site.log" 2>&1 &
+  SERVER_PID=$!
+  until grep -q "^https://" "$WORK/site.log" 2>/dev/null; do sleep 0.2; done
+fi
+
+for language in $LOCALES; do
+  if [[ $language == ru ]]; then
+    locale=ru; region=ru_RU; keyboards="ru_RU@sw=Russian;hw=Automatic en_US@sw=QWERTY;hw=Automatic"
+  else
+    locale=en-US; region=en_US; keyboards="en_US@sw=QWERTY;hw=Automatic"
+  fi
+  echo "== $locale"
+  make_simulator "$language" "$region" "$keyboards" || exit $?
+  for video in $VIDEOS; do
+    if [[ $video == A ]]; then
+      # A fresh on-disk store for every take: uninstalling removes the App Group container too,
+      # so the shared item of an earlier take is gone; the prepare step reinstalls and seeds.
+      xcrun simctl uninstall "$udid" com.aliakseiartsimuk.shoppingplanner || true
+      xcrun simctl keychain "$udid" add-root-cert "$WORK/certs/ca.pem"
+      networksetup -setautoproxyurl "$SERVICE" "$PAC_URL"
+      PAC_SET=1
+      run_take "$udid" prepareA "$language" testPrepareVideoA /dev/null || exit $?
+    fi
+    record_take "$udid" "$video" "$language" "$locale" || exit $?
+    if [[ $video == A ]]; then pac_off; fi
+  done
+  # One simulator at a time.
+  xcrun simctl shutdown "$udid" 2>/dev/null || true
+done
+echo "Raw takes in $OUT. Next: scripts/frame-previews"

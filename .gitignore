@@ -31,3 +31,6 @@ docs/design/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# App Preview raw takes (scripts/capture-previews): large, regenerated; the final videos are kept
+AppStore/previews/raw/

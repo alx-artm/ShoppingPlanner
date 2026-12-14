@@ -14,7 +14,7 @@ require "yaml"
 WORKFLOW = ".github/workflows/ci.yml"
 UI_TESTS_DIR = "Project2UITests"
 # Deliberately not run in CI (see the comment at the top of ci.yml).
-NOT_IN_CI = ["TipJarStoreKitUITests", "AppStoreScreenshotsUITests"].freeze
+NOT_IN_CI = ["TipJarStoreKitUITests", "AppStoreScreenshotsUITests", "AppPreviewUITests"].freeze
 
 # class name => [test method names]
 classes = {}
