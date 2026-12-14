@@ -9,18 +9,18 @@
 import Foundation
 import SwiftData
 
-/// The lists of the App Store screenshots (spec 13 §5.4). Prices are written in US dollars; the
-/// Russian set multiplies them by 100 (round roubles, no kopecks), except the trip, which is in
-/// euros in both languages.
+/// The lists of the App Store screenshots (spec 13 §5.4). Both languages use the same amounts in
+/// US dollars, except the trip, which is in euros. No roubles in the store media (owner decision
+/// 2026-12-14): the Russian frames tell the same numeric story as the English ones.
 ///
 /// | List (Home order)  | Pinned | Currency, budget        | State                                        |
 /// |--------------------|--------|-------------------------|----------------------------------------------|
-/// | Family Gifts       | yes    | USD 600 / RUB 60 000    | 542 planned, 229 bought (42 %), 58 to spare  |
-/// | Kitchen Renovation | yes    | USD 4,500 / RUB 450 000 | 4,780 planned: 280 over; 1,390 bought (29 %); 3 ★; 4 links |
-/// | Trip to Lisbon     | yes    | EUR 1,800 (both)        | 1,710 planned, 1,100 bought (64 %)           |
-/// | Weekly Groceries   | no     | USD 120 / RUB 12 000    | 9 items, Milk not bought                     |
+/// | Family Gifts       | yes    | USD 600                 | 542 planned, 229 bought (42 %), 58 to spare  |
+/// | Kitchen Renovation | yes    | USD 4,500               | 4,780 planned: 280 over; 1,390 bought (29 %); 3 ★; 4 links |
+/// | Trip to Lisbon     | yes    | EUR 1,800               | 1,710 planned, 1,100 bought (64 %)           |
+/// | Weekly Groceries   | no     | USD 120                 | 9 items, Milk not bought                     |
 /// | Moving             | no     | —                       | the Moving template's 4 groups + Kitchen     |
-/// | Back to School     | no     | USD 300 / RUB 30 000    |                                              |
+/// | Back to School     | no     | USD 300                 |                                              |
 /// | Birthday Party     | —      | USD                     | archived, so Home shows the Archive row      |
 ///
 /// Search "milk" / «молок» (spec 18 §2.3, S4 and video B) finds Milk, Oat milk, Milk frother and,
@@ -74,8 +74,7 @@ enum DemoData {
         let picture: Picture?
     }
 
-    /// One item: `price` in US dollars (converted for the Russian set), or in the list's own
-    /// currency when the list has `fixedCurrency`.
+    /// One item: `price` in the list's currency.
     struct Item {
         let name: String
         var price: Decimal?
@@ -120,9 +119,8 @@ enum DemoData {
     static func populate(_ context: ModelContext, language: Language,
                          pictures: [Picture: Data] = [:]) throws -> Lists {
         let ru = language == .ru
-        // Russian amounts: ×100, so $95 becomes 9 500 ₽.
-        let localCurrency = ru ? "RUB" : "USD"
-        let scale: Decimal = ru ? 100 : 1
+        // US dollars in both languages (ru_RU writes them "1 290 $"); the trip is in euros.
+        let localCurrency = "USD"
         func tr(_ en: String, _ russian: String) -> String { ru ? russian : en }
 
         var clock = SeedData.baseDate
@@ -141,7 +139,7 @@ enum DemoData {
             return list
         }
 
-        func addGroup(_ name: String, to list: ListModel, sortIndex: Double, priceScale: Decimal,
+        func addGroup(_ name: String, to list: ListModel, sortIndex: Double,
                       id: UUID = UUID(), items: [Item]) {
             let group = GroupModel(uuid: id, name: name, sortIndex: sortIndex, createdAt: tick())
             context.insert(group)
@@ -149,7 +147,7 @@ enum DemoData {
             for (index, entry) in items.enumerated() {
                 let createdAt = tick()
                 let item = ItemModel(name: entry.name, quantity: entry.quantity,
-                                     price: entry.price.map { $0 * priceScale },
+                                     price: entry.price,
                                      isComplete: entry.bought,
                                      completedAt: entry.bought ? createdAt.addingTimeInterval(86_400) : nil,
                                      isMustHave: entry.mustHave, sortIndex: Double(index), createdAt: createdAt)
@@ -167,29 +165,29 @@ enum DemoData {
 
         // Family Gifts: 542 planned, 229 bought, 58 to spare.
         let gifts = makeList(tr("Family Gifts", "Подарки близким"), icon: "gift", color: .green,
-                             pinned: true, sortIndex: 0, currency: localCurrency, budget: 600 * scale)
-        addGroup(tr("Mom", "Мама"), to: gifts, sortIndex: 0, priceScale: scale, items: [
+                             pinned: true, sortIndex: 0, currency: localCurrency, budget: 600)
+        addGroup(tr("Mom", "Мама"), to: gifts, sortIndex: 0, items: [
             Item(name: tr("Cashmere scarf", "Кашемировый шарф"), price: 95, bought: true,
                  link: Link(url: "https://softloom.shop/p/cashmere-scarf-camel",
                             title: tr("Cashmere scarf, camel", "Кашемировый шарф, карамель"),
                             picture: .cashmereScarf)),
             Item(name: tr("Perfume", "Духи"), price: 85),
         ])
-        addGroup(tr("Dad", "Папа"), to: gifts, sortIndex: 1, priceScale: scale, items: [
+        addGroup(tr("Dad", "Папа"), to: gifts, sortIndex: 1, items: [
             Item(name: tr("Wireless earbuds", "Беспроводные наушники"), price: 149, mustHave: true,
                  link: Link(url: "https://soundnest.store/p/wireless-earbuds",
                             title: tr("Wireless earbuds with charging case", "Беспроводные наушники с кейсом"),
                             picture: .earbuds)),
             Item(name: tr("Book", "Книга"), price: 25),
         ])
-        addGroup(tr("Emma", "Аня"), to: gifts, sortIndex: 2, priceScale: scale, items: [
+        addGroup(tr("Emma", "Аня"), to: gifts, sortIndex: 2, items: [
             Item(name: tr("Building blocks set", "Конструктор"), price: 89, bought: true, mustHave: true,
                  link: Link(url: "https://tinybuilders.shop/p/blocks-castle",
                             title: tr("Building blocks set, 640 pieces", "Конструктор, 640 деталей"),
                             picture: .buildingBlocks)),
             Item(name: tr("Board game", "Настольная игра"), price: 45, bought: true),
         ])
-        addGroup(tr("Friends", "Друзья"), to: gifts, sortIndex: 3, priceScale: scale, items: [
+        addGroup(tr("Friends", "Друзья"), to: gifts, sortIndex: 3, items: [
             Item(name: tr("Candle set", "Набор свечей"), price: 18, quantity: 3),
         ])
 
@@ -197,16 +195,16 @@ enum DemoData {
         // 1,390 bought (range hood, tiles, faucet: 29 %), so the hero tile's bar is not empty.
         // "Oak side table" is not here: S3 adds it with the Share composer.
         let renovation = makeList(tr("Kitchen Renovation", "Ремонт кухни"), icon: "paintbrush", color: .blue,
-                                  pinned: true, sortIndex: 1, currency: localCurrency, budget: 4_500 * scale,
+                                  pinned: true, sortIndex: 1, currency: localCurrency, budget: 4_500,
                                   id: renovationListID)
-        addGroup(tr("Appliances", "Техника"), to: renovation, sortIndex: 0, priceScale: scale, items: [
+        addGroup(tr("Appliances", "Техника"), to: renovation, sortIndex: 0, items: [
             Item(name: tr("Induction cooktop", "Индукционная варочная панель"), price: 1_290, mustHave: true,
                  link: Link(url: "https://hearthware.store/p/induction-cooktop-80",
                             title: tr("Induction cooktop, 80 cm", "Индукционная панель, 80 см"),
                             picture: .cooktop)),
             Item(name: tr("Range hood", "Вытяжка"), price: 640, bought: true, mustHave: true),
         ])
-        addGroup(tr("Furniture", "Мебель"), to: renovation, sortIndex: 1, priceScale: scale, id: furnitureGroupID, items: [
+        addGroup(tr("Furniture", "Мебель"), to: renovation, sortIndex: 1, id: furnitureGroupID, items: [
             Item(name: tr("Velvet sofa", "Бархатный диван"), price: 1_450,
                  link: Link(url: "https://nordhome.shop/p/velvet-sofa-3-seat",
                             title: tr("Velvet sofa, 3-seat, emerald", "Бархатный диван, трёхместный, изумрудный"),
@@ -215,13 +213,13 @@ enum DemoData {
                  link: Link(url: "https://nordhome.shop/p/oak-bar-stool",
                             title: tr("Oak bar stool", "Барный стул из дуба"), picture: .barStool)),
         ])
-        addGroup(tr("Lighting", "Освещение"), to: renovation, sortIndex: 2, priceScale: scale, items: [
+        addGroup(tr("Lighting", "Освещение"), to: renovation, sortIndex: 2, items: [
             Item(name: tr("Pendant lights", "Подвесные светильники"), price: 145, quantity: 2,
                  link: Link(url: "https://lumenlights.store/p/dome-pendant-sage",
                             title: tr("Dome pendant light, sage", "Подвесной светильник «Купол», шалфей"),
                             picture: .pendantLamp)),
         ])
-        addGroup(tr("Materials", "Материалы"), to: renovation, sortIndex: 3, priceScale: scale, items: [
+        addGroup(tr("Materials", "Материалы"), to: renovation, sortIndex: 3, items: [
             Item(name: tr("Wall tiles, 12 m²", "Плитка, 12 м²"), price: 45, quantity: 12, bought: true, mustHave: true),
             Item(name: tr("Kitchen faucet", "Смеситель"), price: 210, bought: true),
         ])
@@ -229,14 +227,14 @@ enum DemoData {
         // Trip to Lisbon, in euros in both languages: 1,710 planned, 1,100 bought.
         let trip = makeList(tr("Trip to Lisbon", "Поездка в Лиссабон"), icon: "airplane", color: .mint,
                             pinned: true, sortIndex: 2, currency: "EUR", budget: 1_800)
-        addGroup(tr("Tickets", "Билеты"), to: trip, sortIndex: 0, priceScale: 1, items: [
+        addGroup(tr("Tickets", "Билеты"), to: trip, sortIndex: 0, items: [
             Item(name: tr("Flights", "Авиабилеты"), price: 240, quantity: 2, bought: true),
             Item(name: tr("Tram pass, 4 days", "Проездной, 4 дня"), price: 30, quantity: 2),
         ])
-        addGroup(tr("Accommodation", "Жильё"), to: trip, sortIndex: 1, priceScale: 1, items: [
+        addGroup(tr("Accommodation", "Жильё"), to: trip, sortIndex: 1, items: [
             Item(name: tr("Apartment, 5 nights", "Апартаменты, 5 ночей"), price: 620, bought: true),
         ])
-        addGroup(tr("Gear", "Снаряжение"), to: trip, sortIndex: 2, priceScale: 1, items: [
+        addGroup(tr("Gear", "Снаряжение"), to: trip, sortIndex: 2, items: [
             // S5 opens this item: in euros in both languages and under 1,000, so the price field
             // ("65.00", no grouping while editing) and the total ("€65") don't look mismatched.
             Item(name: tr("Daypack", "Городской рюкзак"), price: 65,
@@ -245,14 +243,14 @@ enum DemoData {
                             picture: .daypack)),
             Item(name: tr("Travel adapter", "Переходник для розеток"), price: 15),
         ])
-        addGroup(tr("Food", "Еда"), to: trip, sortIndex: 3, priceScale: 1, items: [
+        addGroup(tr("Food", "Еда"), to: trip, sortIndex: 3, items: [
             Item(name: tr("Pastry tasting tour", "Гастротур по кондитерским"), price: 90),
             Item(name: tr("Dinners", "Ужины"), price: 380),
         ])
 
         let groceries = makeList(tr("Weekly Groceries", "Продукты на неделю"), icon: "cart", color: .orange,
-                                 pinned: false, sortIndex: 0, currency: localCurrency, budget: 120 * scale)
-        addGroup(tr("This week", "На этой неделе"), to: groceries, sortIndex: 0, priceScale: scale, items: [
+                                 pinned: false, sortIndex: 0, currency: localCurrency, budget: 120)
+        addGroup(tr("This week", "На этой неделе"), to: groceries, sortIndex: 0, items: [
             Item(name: tr("Apples", "Яблоки"), price: cents(450), bought: true),
             Item(name: tr("Oat milk", "Овсяное молоко"), price: cents(320), quantity: 2, bought: true),
             Item(name: tr("Milk", "Молоко"), price: cents(290)),
@@ -266,33 +264,33 @@ enum DemoData {
 
         let moving = makeList(tr("Moving", "Переезд"), icon: "shippingbox", color: .purple,
                               pinned: false, sortIndex: 1, currency: localCurrency, budget: nil)
-        addGroup(tr("Packing", "Упаковка"), to: moving, sortIndex: 0, priceScale: scale, items: [
+        addGroup(tr("Packing", "Упаковка"), to: moving, sortIndex: 0, items: [
             Item(name: tr("Boxes", "Коробки"), price: cents(250), quantity: 20),
             Item(name: tr("Packing tape", "Скотч"), price: 6, quantity: 3),
         ])
-        addGroup(tr("Furniture", "Мебель"), to: moving, sortIndex: 1, priceScale: scale, items: [])
-        addGroup(tr("Appliances", "Техника"), to: moving, sortIndex: 2, priceScale: scale, items: [])
-        addGroup(tr("Services", "Услуги"), to: moving, sortIndex: 3, priceScale: scale, items: [
+        addGroup(tr("Furniture", "Мебель"), to: moving, sortIndex: 1, items: [])
+        addGroup(tr("Appliances", "Техника"), to: moving, sortIndex: 2, items: [])
+        addGroup(tr("Services", "Услуги"), to: moving, sortIndex: 3, items: [
             Item(name: tr("Movers", "Грузчики"), price: 450),
         ])
-        addGroup(tr("Kitchen", "Кухня"), to: moving, sortIndex: 4, priceScale: scale, items: [
+        addGroup(tr("Kitchen", "Кухня"), to: moving, sortIndex: 4, items: [
             Item(name: tr("Milk frother", "Вспениватель для молока"), price: 35),
         ])
 
         let school = makeList(tr("Back to School", "Снова в школу"), icon: "backpack", color: .magenta,
-                              pinned: false, sortIndex: 2, currency: localCurrency, budget: 300 * scale)
-        addGroup(tr("Stationery", "Канцелярия"), to: school, sortIndex: 0, priceScale: scale, items: [
+                              pinned: false, sortIndex: 2, currency: localCurrency, budget: 300)
+        addGroup(tr("Stationery", "Канцелярия"), to: school, sortIndex: 0, items: [
             Item(name: tr("Backpack", "Рюкзак"), price: 60),
             Item(name: tr("Notebooks", "Тетради"), price: 2, quantity: 10),
             Item(name: tr("Pencil case", "Пенал"), price: 12),
         ])
-        addGroup(tr("Clothes", "Одежда"), to: school, sortIndex: 1, priceScale: scale, items: [
+        addGroup(tr("Clothes", "Одежда"), to: school, sortIndex: 1, items: [
             Item(name: tr("Sneakers", "Кроссовки"), price: 55),
         ])
 
         let birthday = makeList(tr("Birthday Party", "День рождения"), icon: "birthday.cake", color: .magenta,
                                 pinned: false, sortIndex: 3, currency: localCurrency, budget: nil, archived: true)
-        addGroup(tr("Party", "Праздник"), to: birthday, sortIndex: 0, priceScale: scale, items: [
+        addGroup(tr("Party", "Праздник"), to: birthday, sortIndex: 0, items: [
             Item(name: tr("Cake", "Торт"), price: 40, bought: true),
             Item(name: tr("Balloons", "Шарики"), price: 15, bought: true),
             Item(name: tr("Coconut milk", "Кокосовое молоко"), price: cents(350), bought: true),
