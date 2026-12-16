@@ -1,0 +1,188 @@
+//
+//  PlannerUITests.swift
+//  SumwiseUITests
+//
+//  End-to-end flows on the deterministic seed data (`-UITests`, see the table
+//  in SampleData.swift): Alex (pinned, USD, planned 370 / bought 30 → 340 to buy),
+//  Eva (180), Victoria (EUR, 315).
+//
+
+import XCTest
+
+final class PlannerUITests: XCTestCase {
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    // MARK: - Launch / empty state
+
+    /// `-UITests -UITestsEmptyStore`: Home shows the empty state (spec 02).
+    @MainActor
+    func testEmptyStoreShowsEmptyState() {
+        let home = HomeScreen(app: Launch.app(emptyStore: true)).waitUntilShown()
+
+        home.emptyState.waitToAppear()
+        XCTAssertFalse(home.card("Alex").exists, "no seed data in the empty store")
+        XCTAssertFalse(home.row("Eva").exists)
+    }
+
+    // MARK: - Totals (DM-23 / DM-24 on screen)
+
+    @MainActor
+    func testSeedTotalsAreVisible() {
+        let home = HomeScreen(app: Launch.app()).waitUntilShown()
+        XCTAssertFalse(home.emptyState.exists)
+
+        // Home: "to buy" per list.
+        home.card("Alex").waitForLabel(containing: "340")
+        home.row("Eva").waitForLabel(containing: "180")
+        home.row("Victoria").waitForLabel(containing: "315")
+
+        // Detail: group headers show planned (145 + 225 = 370), the summary bar what is left (LD-04, LD-10).
+        let alex = home.open(card: "Alex")
+        alex.total.waitForLabel("$340")
+        alex.planned.waitForLabel("of $370")
+        alex.groupTotal("Vacation").waitForLabel("$145")
+        alex.groupTotal("Birthday").waitForLabel("$225")
+        alex.itemTotal("BBQ food").waitForLabel("$110") // 55 × 2
+        alex.checkbox("Flip-flops").waitForSelected(true)
+    }
+
+    // MARK: - Create list → group → item
+
+    @MainActor
+    func testCreateListGroupAndItem() {
+        let app = Launch.app()
+        let home = HomeScreen(app: app).waitUntilShown()
+
+        home.createList(named: "Party")
+        let party = home.open(row: "Party")
+
+        party.addGroup(named: "Food")
+        // Decimal prices: testDecimalPriceWith… (BUG-26).
+        party.addItem(named: "Cake", price: "12", quantity: 2, to: "Food")
+
+        party.itemTotal("Cake").waitForLabel("$24")
+        party.groupTotal("Food").waitForLabel("$24")
+        party.total.waitForLabel("$24")
+        party.itemDetail("Cake").waitForLabel("2 × $12")
+
+        party.goBack().row("Party").waitForLabel(containing: "24")
+    }
+
+    // BUG-26: a decimal price keeps its separator. The parsing rules ("12.5" / "12,5" in en_US
+    // and ru_RU, every prefix typed on the way) are unit-tested in MoneyInputTests; this one
+    // case checks the real price field end to end, with the separator that isn't "." (M7.6).
+
+    @MainActor
+    func testDecimalPriceWithCommaInRussian() {
+        assertDecimalPriceKeepsTheSeparator(language: "ru", region: "ru_RU", price: "12,5")
+    }
+
+    /// Adds "Cake" at `price` × 2 in the given language / region and expects 25 in that region's format.
+    @MainActor
+    private func assertDecimalPriceKeepsTheSeparator(language: String, region: String, price: String,
+                                                     file: StaticString = #filePath, line: UInt = #line) {
+        let app = Launch.app(language: language, region: region)
+        let eva = HomeScreen(app: app).waitUntilShown().open(row: "Eva")
+
+        eva.addItem(named: "Cake", price: price, quantity: 2, to: "Toys")
+
+        // 12.5 × 2 = 25, a whole amount: formatted like the app does for this region ("$25", "25 $").
+        let expected = Decimal(25).formatted(.currency(code: "USD").precision(.fractionLength(0)).locale(Locale(identifier: region)))
+        eva.itemTotal("Cake").waitForLabel(expected, file: file, line: line)
+    }
+
+    // MARK: - Complete (DM-16, DM-23)
+
+    @MainActor
+    func testCompletingAnItemUpdatesTotals() {
+        let alex = HomeScreen(app: Launch.app()).waitUntilShown().open(card: "Alex")
+        alex.total.waitForLabel("$340")
+
+        alex.checkbox("Sunglasses").waitAndTap()
+        alex.checkbox("Sunglasses").waitForSelected(true)
+        alex.total.waitForLabel("$280")
+        alex.groupTotal("Vacation").waitForLabel("$145") // planned doesn't change (LD-04)
+
+        alex.checkbox("Sunglasses").tap()
+        alex.checkbox("Sunglasses").waitForSelected(false)
+        alex.total.waitForLabel("$340")
+    }
+
+    // MARK: - Delete (DM-08, DM-18, BUG-01, BUG-04)
+
+    @MainActor
+    func testDeleteItemFromDetails() {
+        let app = Launch.app()
+        let alex = HomeScreen(app: app).waitUntilShown().open(card: "Alex")
+
+        alex.openItem("Swimsuit").delete()
+
+        alex.itemRow("Swimsuit").waitToDisappear()
+        alex.total.waitForLabel("$285")
+        alex.groupTotal("Vacation").waitForLabel("$90")
+        XCTAssertEqual(app.state, .runningForeground, "no crash after deleting the open item (BUG-04)")
+    }
+
+    /// BUG-01: with "Hide completed" on, swipe-delete must remove the row that was swiped.
+    @MainActor
+    func testSwipeDeleteWithHiddenCompletedDeletesTheSwipedItem() {
+        let alex = HomeScreen(app: Launch.app()).waitUntilShown().open(card: "Alex")
+
+        alex.toggleShowCompleted()
+        alex.itemRow("Flip-flops").waitToDisappear()
+
+        alex.swipeToDelete("Swimsuit")
+
+        alex.itemRow("Swimsuit").waitToDisappear()
+        XCTAssertTrue(alex.itemRow("Sunglasses").exists)
+        alex.total.waitForLabel("$285")
+
+        alex.toggleShowCompleted()
+        alex.itemRow("Flip-flops").waitToAppear() // the hidden completed item survived
+    }
+
+    @MainActor
+    func testDeleteGroupThenReopenList() {
+        let alex = HomeScreen(app: Launch.app()).waitUntilShown().open(card: "Alex")
+
+        alex.deleteGroup("Vacation")
+
+        alex.groupHeader("Vacation").waitToDisappear()
+        alex.itemRow("Sunglasses").waitToDisappear()
+        alex.total.waitForLabel("$225")
+
+        // Leave and come back: the list opens fine and the group is still gone.
+        let reopened = alex.goBack().open(card: "Alex")
+        reopened.groupHeader("Birthday").waitToAppear()
+        XCTAssertFalse(reopened.groupHeader("Vacation").exists)
+        reopened.total.waitForLabel("$225")
+    }
+
+    /// DM-18: deleting the open list first leaves the screen, then deletes; no crash.
+    @MainActor
+    func testDeleteOpenListReturnsHome() {
+        let app = Launch.app()
+        let home = HomeScreen(app: app).waitUntilShown()
+
+        home.open(row: "Eva").deleteList()
+
+        home.row("Eva").waitToDisappear()
+        XCTAssertEqual(app.state, .runningForeground)
+        // Other lists still open normally.
+        home.open(row: "Victoria").groupHeader("Vacation").waitToAppear()
+    }
+
+    @MainActor
+    func testDeleteListFromHomeContextMenu() {
+        let home = HomeScreen(app: Launch.app()).waitUntilShown()
+
+        home.deleteFromContextMenu(row: "Victoria")
+
+        home.row("Victoria").waitToDisappear()
+        home.row("Eva").waitToAppear()
+        home.card("Alex").waitToAppear()
+    }
+}

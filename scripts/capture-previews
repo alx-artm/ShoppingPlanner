@@ -100,9 +100,9 @@ make_simulator() {
 run_take() {
   local udid=$1 take=$2 language=$3 method=$4 log=$5
   TEST_RUNNER_PREVIEW_TAKE=$take TEST_RUNNER_PREVIEW_LANGUAGE=$language TEST_RUNNER_PREVIEW_LOG=$log \
-    xcodebuild test-without-building -project Project2.xcodeproj -scheme Project2 \
+    xcodebuild test-without-building -project Sumwise.xcodeproj -scheme Sumwise \
       -destination "id=$udid" -derivedDataPath "$DERIVED" \
-      -only-testing:Project2UITests/AppPreviewUITests/$method \
+      -only-testing:SumwiseUITests/AppPreviewUITests/$method \
       -resultBundlePath "$WORK/$take-$language-$(date +%s).xcresult" -quiet
 }
 
@@ -128,7 +128,7 @@ record_take() {
 }
 
 echo "== build"
-xcodebuild build-for-testing -project Project2.xcodeproj -scheme Project2 \
+xcodebuild build-for-testing -project Sumwise.xcodeproj -scheme Sumwise \
   -destination "generic/platform=iOS Simulator" -derivedDataPath "$DERIVED" -quiet
 
 if (( ${VIDEOS[(Ie)A]} )); then

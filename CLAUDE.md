@@ -1,9 +1,9 @@
-# Project2 — shopping list app (SwiftUI + SwiftData)
+# Sumwise — shopping list app (SwiftUI + SwiftData)
 
-Purchase planner with budget control: lists → groups → items (price × quantity, totals, completion). Goal: publish to the App Store and use as a portfolio project. App name: "Sumwise" (shown under the icon; owner decision 2026-11-30). The Xcode project, targets and bundle id keep their old names.
+Purchase planner with budget control: lists → groups → items (price × quantity, totals, completion). Goal: publish to the App Store and use as a portfolio project. App name: "Sumwise" (shown under the icon; owner decision 2026-11-30). The bundle id keeps its old name (`com.aliakseiartsimuk.shoppingplanner`); the local repo folder is still `Project2`.
 
-- Project: `Project2.xcodeproj`, scheme `Project2`, iOS 26+, iPhone + iPad, Swift 6 strict concurrency.
-- Code: `Project2/Models` (SwiftData `@Model`s), `Project2/Views` (SwiftUI). Tests: `Project2Tests` (Swift Testing), `Project2UITests` (XCUITest).
+- Project: `Sumwise.xcodeproj`, scheme `Sumwise`, iOS 26+, iPhone + iPad, Swift 6 strict concurrency.
+- Code: `Sumwise/Models` (SwiftData `@Model`s), `Sumwise/Views` (SwiftUI). Tests: `SumwiseTests` (Swift Testing), `SumwiseUITests` (XCUITest).
 - Product docs (local only, git-ignored): `docs/product/ROADMAP.md` (milestones M0–M8), `docs/product/specs/` (numbered acceptance criteria), `docs/design/UX_REVIEW.md`.
 - Apple team: free Personal Team `X9MAKYZ36V` — CloudKit, App Groups and App Store release need the paid Developer Program (required from M6).
 - Git: one branch per milestone/fix, PRs into `main`; never push or merge without the owner's request.

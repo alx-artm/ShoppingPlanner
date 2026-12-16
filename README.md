@@ -2,7 +2,7 @@
 
 > Shopping & Budget: plan big purchases and stay on budget.
 
-[![CI](https://github.com/alx-artm/ShoppingPlanner/actions/workflows/ci.yml/badge.svg)](https://github.com/alx-artm/ShoppingPlanner/actions/workflows/ci.yml)
+[![CI](https://github.com/alx-artm/Sumwise/actions/workflows/ci.yml/badge.svg)](https://github.com/alx-artm/Sumwise/actions/workflows/ci.yml)
 ![Platform](https://img.shields.io/badge/platform-iOS-lightgrey)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI%20%7C%20SwiftData-orange)
 
@@ -44,22 +44,22 @@ check them off as you buy, and always see what's spent and what's left.
 ## Getting started
 
 ```bash
-git clone https://github.com/alx-artm/ShoppingPlanner.git
-cd ShoppingPlanner
-open Project2.xcodeproj
+git clone https://github.com/alx-artm/Sumwise.git
+cd Sumwise
+open Sumwise.xcodeproj
 ```
 
-Select the `Project2` scheme and an iPhone simulator, then run (⌘R). Run the unit and UI tests with ⌘U.
+Select the `Sumwise` scheme and an iPhone simulator, then run (⌘R). Run the unit and UI tests with ⌘U.
 To run on a device, set your own team in *Signing & Capabilities*.
 
 ## Project structure
 
 ```
-Project2/
+Sumwise/
 ├── Models/   SwiftData models and sample data
 └── Views/    SwiftUI screens and components
-Project2Tests/    Unit tests (Swift Testing)
-Project2UITests/  UI tests (XCUITest)
+SumwiseTests/    Unit tests (Swift Testing)
+SumwiseUITests/  UI tests (XCUITest)
 ```
 
 ## License

@@ -3,7 +3,7 @@
 //  render-demo-pictures
 //
 //  Renders the product illustrations of the App Store demo data (spec 13 §5.4) from
-//  `AppStore/demo-pictures/*.svg` into `Project2UITests/DemoPictures/*.png` (800×600, the
+//  `AppStore/demo-pictures/*.svg` into `SumwiseUITests/DemoPictures/*.png` (800×600, the
 //  biggest size the app stores for a link preview). The PNGs are resources of the UI test
 //  bundle; `AppStoreScreenshotsUITests` hands their folder to the app (`-UITestsDemoPictures`).
 //
@@ -15,7 +15,7 @@ import AppKit
 
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
 let source = root.appending(path: "AppStore/demo-pictures")
-let output = root.appending(path: "Project2UITests/DemoPictures")
+let output = root.appending(path: "SumwiseUITests/DemoPictures")
 let size = NSSize(width: 800, height: 600)
 
 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)

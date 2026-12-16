@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
-  <!-- Sumwise app icon, light appearance (flat reference of Project2/AppIcon.icon; the system adds the mask and Liquid Glass). -->
+  <!-- Sumwise app icon, light appearance (flat reference of Sumwise/AppIcon.icon; the system adds the mask and Liquid Glass). -->
   <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4E2573"/><stop offset="1" stop-color="#1F0D33"/></linearGradient></defs>
   <rect width="100" height="100" fill="url(#bg)"/>
   <g transform="rotate(-45 50 50) translate(5 5) scale(.9)">

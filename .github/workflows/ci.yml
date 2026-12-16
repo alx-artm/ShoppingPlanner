@@ -43,7 +43,7 @@ name: CI
 # locally), so it would only skip. Run it locally on an iOS 27 simulator.
 # AppStoreScreenshotsUITests is in no list either: it is not a test but the App Store
 # screenshot generator (spec 13 §5.6). It is run by hand before a release, see the comment at
-# the top of Project2UITests/AppStoreScreenshotsUITests.swift.
+# the top of SumwiseUITests/AppStoreScreenshotsUITests.swift.
 # AppPreviewUITests is in no list for the same reason: the scripted takes of the App Preview
 # videos (spec 18), run by scripts/capture-previews. Its methods also skip themselves unless that
 # script sets PREVIEW_TAKE, so a local ⌘U never plays them.
@@ -92,99 +92,99 @@ jobs:
           - name: Unit Tests
             device: iPhone 17 Pro
             smoke: >-
-              -only-testing:Project2Tests
-              -skip-testing:Project2Tests/SearchPerformanceTests
+              -only-testing:SumwiseTests
+              -skip-testing:SumwiseTests/SearchPerformanceTests
             full: >-
-              -only-testing:Project2Tests
-              -skip-testing:Project2Tests/SearchPerformanceTests
+              -only-testing:SumwiseTests
+              -skip-testing:SumwiseTests/SearchPerformanceTests
             artifact: UnitTestResults
 
           # Smoke shards are balanced by the per-test times of run 45796083873 (~10 min each).
           - name: UI Tests (1/2)
             device: iPhone 17 Pro
             smoke: >-
-              -only-testing:Project2UITests/HomeUITests/testSeedSectionsAndStatus
-              -only-testing:Project2UITests/HomeUITests/testSearchFiltersBothSections
-              -only-testing:Project2UITests/HomeUITests/testContextMenuOfSecondTileActsOnThatTile
-              -only-testing:Project2UITests/HomeUITests/testDuplicateAfterOpeningOriginalShowsToast
-              -only-testing:Project2UITests/ListDetailUITests/testSummaryBar
-              -only-testing:Project2UITests/ListDetailUITests/testSwipeDeleteThenUndo
-              -only-testing:Project2UITests/ListDetailUITests/testSwipeMarksMustHaveAndShowsSummaryLine
-              -only-testing:Project2UITests/ListDetailUITests/testUncheckedCheckboxRingHasEnoughContrast
-              -only-testing:Project2UITests/ListDetailLayoutUITests/testItemAmountUnderNameAtAccessibilitySize
-              -only-testing:Project2UITests/ArchiveUITests/testArchiveWithSwipeThenRestoreFromArchive
-              -only-testing:Project2UITests/SettingsUITests/testPickEuroThenNewListUsesEuroAndSeedListsKeepTheirCurrency
-              -only-testing:Project2UITests/ICloudSyncUITests/testNoAccountShowsOffWithPathAndNoButton
-              -only-testing:Project2UITests/ICloudSyncUITests/testICloudOffAsksAndKeepShowsTheLists
-              -only-testing:Project2UITests/ItemDetailsUITests/testDoneSavesPriceAndQuantity
-              -only-testing:Project2UITests/ItemDetailsUITests/testPricePrefixStaysNextToTheAmount
-              -only-testing:Project2UITests/LinkTileUITests/testTileShowsPictureAndOpensPageInApp
-              -only-testing:Project2UITests/ShareComposerUITests/testSaveAddsTheItemToTheDefaultListAndGroup
+              -only-testing:SumwiseUITests/HomeUITests/testSeedSectionsAndStatus
+              -only-testing:SumwiseUITests/HomeUITests/testSearchFiltersBothSections
+              -only-testing:SumwiseUITests/HomeUITests/testContextMenuOfSecondTileActsOnThatTile
+              -only-testing:SumwiseUITests/HomeUITests/testDuplicateAfterOpeningOriginalShowsToast
+              -only-testing:SumwiseUITests/ListDetailUITests/testSummaryBar
+              -only-testing:SumwiseUITests/ListDetailUITests/testSwipeDeleteThenUndo
+              -only-testing:SumwiseUITests/ListDetailUITests/testSwipeMarksMustHaveAndShowsSummaryLine
+              -only-testing:SumwiseUITests/ListDetailUITests/testUncheckedCheckboxRingHasEnoughContrast
+              -only-testing:SumwiseUITests/ListDetailLayoutUITests/testItemAmountUnderNameAtAccessibilitySize
+              -only-testing:SumwiseUITests/ArchiveUITests/testArchiveWithSwipeThenRestoreFromArchive
+              -only-testing:SumwiseUITests/SettingsUITests/testPickEuroThenNewListUsesEuroAndSeedListsKeepTheirCurrency
+              -only-testing:SumwiseUITests/ICloudSyncUITests/testNoAccountShowsOffWithPathAndNoButton
+              -only-testing:SumwiseUITests/ICloudSyncUITests/testICloudOffAsksAndKeepShowsTheLists
+              -only-testing:SumwiseUITests/ItemDetailsUITests/testDoneSavesPriceAndQuantity
+              -only-testing:SumwiseUITests/ItemDetailsUITests/testPricePrefixStaysNextToTheAmount
+              -only-testing:SumwiseUITests/LinkTileUITests/testTileShowsPictureAndOpensPageInApp
+              -only-testing:SumwiseUITests/ShareComposerUITests/testSaveAddsTheItemToTheDefaultListAndGroup
             full: >-
-              -only-testing:Project2UITests/ListDetailUITests
-              -only-testing:Project2UITests/HomeUITests
-              -only-testing:Project2UITests/SettingsUITests
-              -only-testing:Project2UITests/ICloudSyncUITests
-              -only-testing:Project2UITests/TipJarUITests
-              -only-testing:Project2UITests/ArchiveUITests
-              -only-testing:Project2UITests/ListDetailLayoutUITests
-              -only-testing:Project2UITests/LinkTileUITests
-              -only-testing:Project2UITests/ListSearchUITests
+              -only-testing:SumwiseUITests/ListDetailUITests
+              -only-testing:SumwiseUITests/HomeUITests
+              -only-testing:SumwiseUITests/SettingsUITests
+              -only-testing:SumwiseUITests/ICloudSyncUITests
+              -only-testing:SumwiseUITests/TipJarUITests
+              -only-testing:SumwiseUITests/ArchiveUITests
+              -only-testing:SumwiseUITests/ListDetailLayoutUITests
+              -only-testing:SumwiseUITests/LinkTileUITests
+              -only-testing:SumwiseUITests/ListSearchUITests
             artifact: UITestResults-1
 
           - name: UI Tests (2/2)
             device: iPhone 17 Pro
             smoke: >-
-              -only-testing:Project2UITests/PlannerUITests/testCreateListGroupAndItem
-              -only-testing:Project2UITests/PlannerUITests/testCompletingAnItemUpdatesTotals
-              -only-testing:Project2UITests/PlannerUITests/testDecimalPriceWithCommaInRussian
-              -only-testing:Project2UITests/PlannerUITests/testDeleteItemFromDetails
-              -only-testing:Project2UITests/PlannerUITests/testSwipeDeleteWithHiddenCompletedDeletesTheSwipedItem
-              -only-testing:Project2UITests/PlannerUITests/testDeleteOpenListReturnsHome
-              -only-testing:Project2UITests/InlineAddUITests/testFastTypingSavesEachLineOnce
-              -only-testing:Project2UITests/InlineAddUITests/testPriceFieldAppearingLateStillGetsTheKeyboard
-              -only-testing:Project2UITests/InlineAddUITests/testNameFieldTakesBackKeyboardLostInsideUpdate
-              -only-testing:Project2UITests/ListInfoUITests/testChangeListCurrencyRelabels
-              -only-testing:Project2UITests/LinkPreviewUITests/testSavedLinkShowsCard
-              -only-testing:Project2UITests/SearchUITests/testHomeSearchItemOpensListAndHighlightsRow
+              -only-testing:SumwiseUITests/PlannerUITests/testCreateListGroupAndItem
+              -only-testing:SumwiseUITests/PlannerUITests/testCompletingAnItemUpdatesTotals
+              -only-testing:SumwiseUITests/PlannerUITests/testDecimalPriceWithCommaInRussian
+              -only-testing:SumwiseUITests/PlannerUITests/testDeleteItemFromDetails
+              -only-testing:SumwiseUITests/PlannerUITests/testSwipeDeleteWithHiddenCompletedDeletesTheSwipedItem
+              -only-testing:SumwiseUITests/PlannerUITests/testDeleteOpenListReturnsHome
+              -only-testing:SumwiseUITests/InlineAddUITests/testFastTypingSavesEachLineOnce
+              -only-testing:SumwiseUITests/InlineAddUITests/testPriceFieldAppearingLateStillGetsTheKeyboard
+              -only-testing:SumwiseUITests/InlineAddUITests/testNameFieldTakesBackKeyboardLostInsideUpdate
+              -only-testing:SumwiseUITests/ListInfoUITests/testChangeListCurrencyRelabels
+              -only-testing:SumwiseUITests/LinkPreviewUITests/testSavedLinkShowsCard
+              -only-testing:SumwiseUITests/SearchUITests/testHomeSearchItemOpensListAndHighlightsRow
             full: >-
-              -only-testing:Project2UITests/PlannerUITests
-              -only-testing:Project2UITests/InlineAddUITests
-              -only-testing:Project2UITests/ItemDetailsUITests
-              -only-testing:Project2UITests/ListInfoUITests
-              -only-testing:Project2UITests/LinkPreviewUITests
-              -only-testing:Project2UITests/ShareComposerUITests
-              -only-testing:Project2UITests/HolidayTemplateUITests
-              -only-testing:Project2UITests/SearchUITests
-              -only-testing:Project2UITests/BulkCheckUITests
+              -only-testing:SumwiseUITests/PlannerUITests
+              -only-testing:SumwiseUITests/InlineAddUITests
+              -only-testing:SumwiseUITests/ItemDetailsUITests
+              -only-testing:SumwiseUITests/ListInfoUITests
+              -only-testing:SumwiseUITests/LinkPreviewUITests
+              -only-testing:SumwiseUITests/ShareComposerUITests
+              -only-testing:SumwiseUITests/HolidayTemplateUITests
+              -only-testing:SumwiseUITests/SearchUITests
+              -only-testing:SumwiseUITests/BulkCheckUITests
             artifact: UITestResults-2
 
           - name: UI Tests (iPad)
             device: iPad Air 11-inch (M4)
             smoke: >-
-              -only-testing:Project2UITests/KeyboardShortcutsUITests/testCommandNAddsItemToTheLastAddedGroup
-              -only-testing:Project2UITests/KeyboardShortcutsUITests/testShiftCommandNAddsGroup
-              -only-testing:Project2UITests/KeyboardShortcutsUITests/testShiftCommandMTogglesMustHaveInItemDetails
-              -only-testing:Project2UITests/ArchiveUITests/testArchiveOpenListFromItsMenu
-              -only-testing:Project2UITests/HomeUITests/testDuplicateOpensCopyAndUndoGoesBack
-              -only-testing:Project2UITests/HomeUITests/testSearchFiltersBothSections
-              -only-testing:Project2UITests/ICloudSyncUITests/testEmptyFirstLaunchLooksForListsInICloud
-              -only-testing:Project2UITests/InlineAddUITests/testPriceThenDoneSavesItem
-              -only-testing:Project2UITests/ItemDetailsUITests/testDoneSavesPriceAndQuantity
-              -only-testing:Project2UITests/ShareComposerUITests/testSaveAddsTheItemToTheDefaultListAndGroup
-              -only-testing:Project2UITests/ListDetailLayoutUITests/testCollapsedHeadersHaveCompactRhythm
-              -only-testing:Project2UITests/ListDetailLayoutUITests/testItemAmountUnderNameAtAccessibilitySize
-              -only-testing:Project2UITests/SearchUITests/testHomeSearchItemOpensListAndHighlightsRow
+              -only-testing:SumwiseUITests/KeyboardShortcutsUITests/testCommandNAddsItemToTheLastAddedGroup
+              -only-testing:SumwiseUITests/KeyboardShortcutsUITests/testShiftCommandNAddsGroup
+              -only-testing:SumwiseUITests/KeyboardShortcutsUITests/testShiftCommandMTogglesMustHaveInItemDetails
+              -only-testing:SumwiseUITests/ArchiveUITests/testArchiveOpenListFromItsMenu
+              -only-testing:SumwiseUITests/HomeUITests/testDuplicateOpensCopyAndUndoGoesBack
+              -only-testing:SumwiseUITests/HomeUITests/testSearchFiltersBothSections
+              -only-testing:SumwiseUITests/ICloudSyncUITests/testEmptyFirstLaunchLooksForListsInICloud
+              -only-testing:SumwiseUITests/InlineAddUITests/testPriceThenDoneSavesItem
+              -only-testing:SumwiseUITests/ItemDetailsUITests/testDoneSavesPriceAndQuantity
+              -only-testing:SumwiseUITests/ShareComposerUITests/testSaveAddsTheItemToTheDefaultListAndGroup
+              -only-testing:SumwiseUITests/ListDetailLayoutUITests/testCollapsedHeadersHaveCompactRhythm
+              -only-testing:SumwiseUITests/ListDetailLayoutUITests/testItemAmountUnderNameAtAccessibilitySize
+              -only-testing:SumwiseUITests/SearchUITests/testHomeSearchItemOpensListAndHighlightsRow
             full: >-
-              -only-testing:Project2UITests/InlineAddUITests
-              -only-testing:Project2UITests/ItemDetailsUITests
-              -only-testing:Project2UITests/KeyboardShortcutsUITests
-              -only-testing:Project2UITests/ArchiveUITests
-              -only-testing:Project2UITests/HomeUITests
-              -only-testing:Project2UITests/ListDetailLayoutUITests
-              -only-testing:Project2UITests/ICloudSyncUITests
-              -only-testing:Project2UITests/ShareComposerUITests
-              -only-testing:Project2UITests/SearchUITests
+              -only-testing:SumwiseUITests/InlineAddUITests
+              -only-testing:SumwiseUITests/ItemDetailsUITests
+              -only-testing:SumwiseUITests/KeyboardShortcutsUITests
+              -only-testing:SumwiseUITests/ArchiveUITests
+              -only-testing:SumwiseUITests/HomeUITests
+              -only-testing:SumwiseUITests/ListDetailLayoutUITests
+              -only-testing:SumwiseUITests/ICloudSyncUITests
+              -only-testing:SumwiseUITests/ShareComposerUITests
+              -only-testing:SumwiseUITests/SearchUITests
             artifact: UITestResults-iPad
     steps:
       - uses: actions/checkout@v7
@@ -252,8 +252,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build-for-testing \
-            -project Project2.xcodeproj \
-            -scheme Project2 \
+            -project Sumwise.xcodeproj \
+            -scheme Sumwise \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath DerivedData \
             CODE_SIGNING_ALLOWED=NO \
@@ -278,8 +278,8 @@ jobs:
           echo "Suite: $SUITE"
           # $TESTS unquoted on purpose: one -only-testing flag per word.
           xcodebuild test-without-building \
-            -project Project2.xcodeproj \
-            -scheme Project2 \
+            -project Sumwise.xcodeproj \
+            -scheme Sumwise \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath DerivedData \
             $TESTS \
@@ -301,11 +301,11 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test-without-building \
-            -project Project2.xcodeproj \
-            -scheme Project2 \
+            -project Sumwise.xcodeproj \
+            -scheme Sumwise \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath DerivedData \
-            -only-testing:Project2Tests/SearchPerformanceTests \
+            -only-testing:SumwiseTests/SearchPerformanceTests \
             -parallel-testing-enabled NO \
             -resultBundlePath TimingTestResults.xcresult \
             -test-timeouts-enabled YES \

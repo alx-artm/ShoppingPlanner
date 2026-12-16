@@ -34,7 +34,7 @@ RUNTIME=""
 while (( $# )); do
   case $1 in
     --devices) WANTED=(${(s:,:)2}); shift 2 ;;
-    --only) ONLY=(-only-testing:Project2UITests/AppStoreScreenshotsUITests/$2); shift 2 ;;
+    --only) ONLY=(-only-testing:SumwiseUITests/AppStoreScreenshotsUITests/$2); shift 2 ;;
     --iphone) GIVEN[iphone-6-9]=$2; shift 2 ;;
     --ipad) GIVEN[ipad-13]=$2; shift 2 ;;
     --derived-data) DERIVED=$2; shift 2 ;;
@@ -42,7 +42,7 @@ while (( $# )); do
     *) RUNTIME=$1; shift ;;
   esac
 done
-(( ${#ONLY} )) || ONLY=(-only-testing:Project2UITests/AppStoreScreenshotsUITests)
+(( ${#ONLY} )) || ONLY=(-only-testing:SumwiseUITests/AppStoreScreenshotsUITests)
 [[ -n $RUNTIME ]] || RUNTIME=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="iOS" and x["isAvailable"]]; print(sorted(r, key=lambda x: [int(p) for p in x["version"].split(".")])[-1]["identifier"])')
 
 CREATED=()
@@ -79,7 +79,7 @@ for device in $WANTED; do
 
   echo "== $device ($udid)"
   rm -rf "$WORK/$device.xcresult" "$WORK/$device"
-  if ! xcodebuild test -project Project2.xcodeproj -scheme Project2 \
+  if ! xcodebuild test -project Sumwise.xcodeproj -scheme Sumwise \
     -destination "id=$udid" -derivedDataPath "$DERIVED" -parallel-testing-enabled NO \
     $ONLY -resultBundlePath "$WORK/$device.xcresult" -quiet; then
     # The result bundle goes away with $WORK: print why the frames failed first.
