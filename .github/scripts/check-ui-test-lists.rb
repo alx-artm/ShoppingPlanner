@@ -1,6 +1,6 @@
 #!/usr/bin/env ruby
 # Checks the UI test lists in .github/workflows/ci.yml (M7.6 test diet):
-# 1. every XCTestCase class in Project2UITests/ is in at least one `full` list,
+# 1. every XCTestCase class in SumwiseUITests/ is in at least one `full` list,
 #    so the nightly run never misses a class (except the ones in NOT_IN_CI);
 # 2. every `smoke` entry Class/testMethod exists, because xcodebuild runs nothing
 #    (and stays green) for an -only-testing that matches no test;
@@ -12,7 +12,7 @@
 require "yaml"
 
 WORKFLOW = ".github/workflows/ci.yml"
-UI_TESTS_DIR = "Project2UITests"
+UI_TESTS_DIR = "SumwiseUITests"
 # Deliberately not run in CI (see the comment at the top of ci.yml).
 NOT_IN_CI = ["TipJarStoreKitUITests", "AppStoreScreenshotsUITests", "AppPreviewUITests"].freeze
 
@@ -42,11 +42,11 @@ entries.each do |entry|
       next
     end
     flags.split.each do |flag|
-      if flag.start_with?("-skip-testing:Project2Tests/")
+      if flag.start_with?("-skip-testing:SumwiseTests/")
         # A unit test suite kept out of this set (see the comment at the top of ci.yml). It must
         # exist: a misspelled name would silently skip nothing.
         suite_name = flag.split("/")[1]
-        unless Dir.glob("Project2Tests/**/*.swift").any? { |f| File.read(f).match?(/^\s*(?:final\s+)?(?:struct|class)\s+#{suite_name}\b/) }
+        unless Dir.glob("SumwiseTests/**/*.swift").any? { |f| File.read(f).match?(/^\s*(?:final\s+)?(?:struct|class)\s+#{suite_name}\b/) }
           errors << "#{name} #{suite}: no unit test suite #{suite_name}"
         end
         next
@@ -57,7 +57,7 @@ entries.each do |entry|
         next
       end
       target, klass, method = target_path.split("/")
-      next if target != "Project2UITests" # the unit test target is run whole
+      next if target != "SumwiseUITests" # the unit test target is run whole
       unless classes.key?(klass)
         errors << "#{name} #{suite}: no UI test class #{klass}"
         next
@@ -73,7 +73,7 @@ end
 missing = classes.keys - in_full - NOT_IN_CI
 missing.each { |klass| errors << "#{klass} is in no `full` list: add it to an iPhone shard (and iPad if it touches iPad)" }
 
-smoke_count = entries.flat_map { |e| e["smoke"].to_s.split }.grep(%r{^-only-testing:Project2UITests/\w+/\w+$}).uniq.size
+smoke_count = entries.flat_map { |e| e["smoke"].to_s.split }.grep(%r{^-only-testing:SumwiseUITests/\w+/\w+$}).uniq.size
 total = classes.reject { |k, _| NOT_IN_CI.include?(k) }.values.sum(&:size)
 
 if errors.empty?
